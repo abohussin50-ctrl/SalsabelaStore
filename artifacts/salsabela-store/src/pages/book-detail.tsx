@@ -1,0 +1,291 @@
+import { Layout } from "@/components/layout";
+import { BookCard } from "@/components/book-card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
+import { useGetBook, getGetBookQueryKey, useGetRelatedBooks, getGetRelatedBooksQueryKey, useListReviews, getListReviewsQueryKey, useAddToCart, useAddToWishlist, useCreateReview, useGetCart, getGetCartQueryKey, useGetWishlist, getGetWishlistQueryKey } from "@workspace/api-client-react";
+import { useParams, useLocation } from "wouter";
+import { Star, ShoppingCart, Heart, BookOpen, ArrowLeft, Send } from "lucide-react";
+import { useSession } from "@/hooks/use-session";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+
+function StarRating({ value, onChange, size = "md" }: { value: number; onChange?: (v: number) => void; size?: string }) {
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          className={cn(
+            size === "sm" ? "h-4 w-4" : "h-5 w-5",
+            star <= value ? "fill-amber-400 text-amber-400" : "text-muted-foreground",
+            onChange && "cursor-pointer hover:fill-amber-400 hover:text-amber-400 transition-colors"
+          )}
+          onClick={() => onChange?.(star)}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function BookDetail() {
+  const params = useParams<{ id: string }>();
+  const id = parseInt(params.id || "0");
+  const [, setLocation] = useLocation();
+  const { sessionId } = useSession();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [quantity, setQuantity] = useState(1);
+  const [reviewerName, setReviewerName] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+
+  const { data: book, isLoading } = useGetBook(id, { query: { enabled: !!id, queryKey: getGetBookQueryKey(id) } });
+  const { data: related } = useGetRelatedBooks(id, { query: { enabled: !!id, queryKey: getGetRelatedBooksQueryKey(id) } });
+  const { data: reviews } = useListReviews({ bookId: id }, { query: { enabled: !!id, queryKey: getListReviewsQueryKey({ bookId: id }) } });
+  const { data: wishlist } = useGetWishlist({ sessionId }, { query: { enabled: !!sessionId, queryKey: getGetWishlistQueryKey({ sessionId }) } });
+
+  const isWishlisted = wishlist?.some(item => item.bookId === id);
+
+  const addToCartMutation = useAddToCart({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
+        toast({ title: "Added to cart", description: `${book?.title} added to your cart.` });
+      },
+    },
+  });
+
+  const addToWishlistMutation = useAddToWishlist({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetWishlistQueryKey({ sessionId }) });
+        toast({ title: "Saved to wishlist" });
+      },
+    },
+  });
+
+  const createReviewMutation = useCreateReview({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListReviewsQueryKey({ bookId: id }) });
+        queryClient.invalidateQueries({ queryKey: getGetBookQueryKey(id) });
+        toast({ title: "Review submitted", description: "Thank you for your feedback!" });
+        setReviewerName("");
+        setReviewRating(5);
+        setReviewComment("");
+      },
+    },
+  });
+
+  const handleAddToCart = () => {
+    addToCartMutation.mutate({ data: { sessionId, bookId: id, quantity } });
+  };
+
+  const handleSubmitReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewerName.trim()) return;
+    createReviewMutation.mutate({ data: { bookId: id, reviewerName: reviewerName.trim(), rating: reviewRating, comment: reviewComment.trim() || undefined } });
+  };
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className="container mx-auto px-4 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+            <Skeleton className="aspect-[3/4] rounded-xl" />
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-3/4" />
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-12 w-32" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!book) {
+    return (
+      <Layout>
+        <div className="container mx-auto px-4 py-24 text-center">
+          <BookOpen className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+          <h2 className="text-2xl font-serif font-bold mb-2">Book not found</h2>
+          <p className="text-muted-foreground mb-6">This book may have been removed or doesn't exist.</p>
+          <Button onClick={() => setLocation("/books")}>Browse All Books</Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  const discount = book.originalPrice ? Math.round((1 - book.price / book.originalPrice) * 100) : 0;
+
+  return (
+    <Layout>
+      <div className="container mx-auto px-4 py-8">
+        <Button variant="ghost" size="sm" onClick={() => setLocation("/books")} className="mb-6 text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Books
+        </Button>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-16">
+          {/* Cover */}
+          <div className="flex flex-col items-center">
+            <div className="relative w-full max-w-sm aspect-[3/4] rounded-xl overflow-hidden shadow-2xl">
+              <img src={book.coverImage} alt={book.title} className="w-full h-full object-cover" />
+              {discount > 0 && (
+                <div className="absolute top-4 left-4">
+                  <Badge className="bg-destructive text-white text-sm font-bold px-3">-{discount}%</Badge>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Details */}
+          <div className="flex flex-col">
+            {book.categoryName && (
+              <Badge variant="outline" className="self-start mb-3 text-primary border-primary/30 font-semibold">
+                {book.categoryName}
+              </Badge>
+            )}
+
+            <h1 className="text-3xl md:text-4xl font-serif font-bold text-foreground leading-tight mb-2">
+              {book.title}
+            </h1>
+            <p className="text-lg text-muted-foreground mb-4">by <span className="font-semibold text-foreground">{book.author}</span></p>
+
+            <div className="flex items-center gap-3 mb-5">
+              <StarRating value={Math.round(book.rating)} size="sm" />
+              <span className="font-semibold">{book.rating.toFixed(1)}</span>
+              <span className="text-muted-foreground text-sm">({book.reviewCount} reviews)</span>
+            </div>
+
+            <div className="flex items-baseline gap-3 mb-6">
+              <span className="text-3xl font-bold text-foreground">${book.price.toFixed(2)}</span>
+              {book.originalPrice && (
+                <span className="text-lg text-muted-foreground line-through">${book.originalPrice.toFixed(2)}</span>
+              )}
+            </div>
+
+            <p className="text-muted-foreground leading-relaxed mb-6">{book.description}</p>
+
+            <div className="grid grid-cols-2 gap-3 text-sm mb-6 p-4 bg-muted/40 rounded-lg">
+              {book.publisher && <div><span className="font-semibold text-foreground">Publisher:</span> <span className="text-muted-foreground">{book.publisher}</span></div>}
+              {book.publishedYear && <div><span className="font-semibold text-foreground">Year:</span> <span className="text-muted-foreground">{book.publishedYear}</span></div>}
+              {book.pages && <div><span className="font-semibold text-foreground">Pages:</span> <span className="text-muted-foreground">{book.pages}</span></div>}
+              {book.language && <div><span className="font-semibold text-foreground">Language:</span> <span className="text-muted-foreground">{book.language}</span></div>}
+              {book.isbn && <div><span className="font-semibold text-foreground">ISBN:</span> <span className="text-muted-foreground">{book.isbn}</span></div>}
+              <div><span className="font-semibold text-foreground">Stock:</span> <span className={book.stock > 0 ? "text-primary font-medium" : "text-destructive font-medium"}>{book.stock > 0 ? `${book.stock} available` : "Out of stock"}</span></div>
+            </div>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center border rounded-lg overflow-hidden">
+                <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="px-3 py-2 hover:bg-muted transition-colors font-bold text-lg">-</button>
+                <span className="px-4 py-2 font-semibold text-base min-w-[2.5rem] text-center">{quantity}</span>
+                <button onClick={() => setQuantity(Math.min(book.stock, quantity + 1))} className="px-3 py-2 hover:bg-muted transition-colors font-bold text-lg">+</button>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Button size="lg" className="flex-1 rounded-full text-base font-semibold" onClick={handleAddToCart} disabled={addToCartMutation.isPending || book.stock === 0}>
+                <ShoppingCart className="h-5 w-5 mr-2" />
+                {book.stock === 0 ? "Out of Stock" : "Add to Cart"}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className={cn("rounded-full px-4", isWishlisted && "border-destructive text-destructive")}
+                onClick={() => !isWishlisted && addToWishlistMutation.mutate({ data: { sessionId, bookId: id } })}
+                disabled={isWishlisted || addToWishlistMutation.isPending}
+              >
+                <Heart className={cn("h-5 w-5", isWishlisted && "fill-current")} />
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-2 mt-4">
+              {book.isBestseller && <Badge variant="secondary" className="bg-amber-100 text-amber-800">Bestseller</Badge>}
+              {book.isNewArrival && <Badge variant="secondary" className="bg-primary/10 text-primary">New Arrival</Badge>}
+              {book.isFeatured && <Badge variant="secondary" className="bg-purple-100 text-purple-800">Featured</Badge>}
+            </div>
+          </div>
+        </div>
+
+        {/* Reviews */}
+        <Separator className="my-12" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 mb-16">
+          <div className="lg:col-span-2">
+            <h2 className="text-2xl font-serif font-bold mb-6">Reader Reviews</h2>
+            {reviews && reviews.length > 0 ? (
+              <div className="space-y-4">
+                {reviews.map((review) => (
+                  <div key={review.id} className="p-5 bg-card border rounded-xl shadow-sm">
+                    <div className="flex items-start justify-between mb-2">
+                      <div>
+                        <p className="font-semibold text-foreground">{review.reviewerName}</p>
+                        <p className="text-xs text-muted-foreground">{new Date(review.createdAt).toLocaleDateString()}</p>
+                      </div>
+                      <StarRating value={review.rating} size="sm" />
+                    </div>
+                    {review.comment && <p className="text-muted-foreground text-sm leading-relaxed mt-2">{review.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 bg-muted/30 rounded-xl">
+                <Star className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-muted-foreground">No reviews yet. Be the first!</p>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-serif font-bold mb-6">Write a Review</h2>
+            <form onSubmit={handleSubmitReview} className="space-y-4 p-5 bg-card border rounded-xl shadow-sm">
+              <div>
+                <Label htmlFor="reviewer-name">Your Name</Label>
+                <Input id="reviewer-name" value={reviewerName} onChange={(e) => setReviewerName(e.target.value)} placeholder="Enter your name" className="mt-1.5" required />
+              </div>
+              <div>
+                <Label>Rating</Label>
+                <div className="mt-1.5">
+                  <StarRating value={reviewRating} onChange={setReviewRating} />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="review-comment">Comment (optional)</Label>
+                <Textarea id="review-comment" value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} placeholder="Share your thoughts about this book..." className="mt-1.5 resize-none" rows={4} />
+              </div>
+              <Button type="submit" className="w-full" disabled={createReviewMutation.isPending || !reviewerName.trim()}>
+                <Send className="h-4 w-4 mr-2" />
+                Submit Review
+              </Button>
+            </form>
+          </div>
+        </div>
+
+        {/* Related Books */}
+        {related && related.length > 0 && (
+          <>
+            <Separator className="my-8" />
+            <div className="mb-12">
+              <h2 className="text-2xl font-serif font-bold mb-6">You Might Also Like</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                {related.map(b => (
+                  <BookCard key={b.id} book={b} />
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </Layout>
+  );
+}
