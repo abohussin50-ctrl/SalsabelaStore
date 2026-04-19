@@ -1,13 +1,14 @@
 import { Link, useLocation } from "wouter";
-import { BookOpen, ShoppingCart, Heart, Search, Menu, X, Moon, Sun, Languages, BookPlus } from "lucide-react";
+import { BookOpen, ShoppingCart, Heart, Search, Menu, X, Moon, Sun, Languages, BookPlus, LogOut } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
-import { useGetCart, getGetCartQueryKey, useGetWishlist, getGetWishlistQueryKey } from "@workspace/api-client-react";
+import { useGetCart, getGetCartQueryKey, useGetWishlist, getGetWishlistQueryKey, useListCategories } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/components/theme-provider";
+import { useAdminAuth } from "@/hooks/use-admin-auth";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +23,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
+  const { isAuthenticated, logout } = useAdminAuth();
 
   const { data: cart } = useGetCart(
     { sessionId },
@@ -32,6 +34,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { sessionId },
     { query: { enabled: !!sessionId, queryKey: getGetWishlistQueryKey({ sessionId }) } }
   );
+
+  const { data: categories } = useListCategories();
 
   const cartItemCount = cart?.itemCount || 0;
   const wishlistItemCount = wishlist?.length || 0;
@@ -48,10 +52,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/", label: t("nav.home") },
     { href: "/books", label: t("nav.books") },
     { href: "/categories", label: t("nav.categories") },
-    { href: "/admin", label: t("nav.admin") },
+    ...(isAuthenticated ? [{ href: "/admin", label: t("nav.admin"), admin: true as const }] : []),
   ];
 
   const changeLang = (lng: "en" | "ar") => i18n.changeLanguage(lng);
+
+  // Show top 4 categories in footer (real data, no hardcoded English)
+  const footerCategories = (categories || []).slice(0, 4);
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-background text-foreground">
@@ -79,7 +86,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     location === link.href ? "text-primary" : "text-muted-foreground"
                   )}
                 >
-                  {link.href === "/admin" && <BookPlus className="inline h-4 w-4 me-1" />}
+                  {(link as any).admin && <BookPlus className="inline h-4 w-4 me-1" />}
                   {link.label}
                 </Link>
               ))}
@@ -95,6 +102,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 className="w-full ps-9 bg-muted/50 border-none focus-visible:ring-1"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={t("search.button")}
               />
             </form>
           </div>
@@ -107,10 +115,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => changeLang("en")} className={cn(i18n.language === "en" && "font-bold")}>
+                <DropdownMenuItem onClick={() => changeLang("en")} className={cn(i18n.language?.startsWith("en") && "font-bold")}>
                   English
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => changeLang("ar")} className={cn(i18n.language === "ar" && "font-bold")}>
+                <DropdownMenuItem onClick={() => changeLang("ar")} className={cn(i18n.language?.startsWith("ar") && "font-bold")}>
                   العربية
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -124,7 +132,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Link href="/orders">{t("nav.orders")}</Link>
             </Button>
 
-            <Button variant="ghost" size="icon" className="relative" asChild>
+            {isAuthenticated && (
+              <Button variant="ghost" size="icon" onClick={logout} aria-label={t("admin.logout")} title={t("admin.logout")}>
+                <LogOut className="h-5 w-5" />
+              </Button>
+            )}
+
+            <Button variant="ghost" size="icon" className="relative" aria-label={t("nav.wishlist")} asChild>
               <Link href="/wishlist">
                 <Heart className="h-5 w-5" />
                 {wishlistItemCount > 0 && (
@@ -136,7 +150,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             </Button>
 
-            <Button variant="ghost" size="icon" className="relative" asChild>
+            <Button variant="ghost" size="icon" className="relative" aria-label={t("nav.cart")} asChild>
               <Link href="/cart">
                 <ShoppingCart className="h-5 w-5" />
                 {cartItemCount > 0 && (
@@ -153,6 +167,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               size="icon"
               className="md:hidden"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="menu"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
@@ -232,10 +247,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div>
               <h3 className="font-bold text-foreground mb-4 font-serif">{t("footer.categories")}</h3>
               <ul className="space-y-2">
-                <li><Link href="/books?category=fiction" className="text-sm text-muted-foreground hover:text-primary transition-colors">Fiction</Link></li>
-                <li><Link href="/books?category=non-fiction" className="text-sm text-muted-foreground hover:text-primary transition-colors">Non-Fiction</Link></li>
-                <li><Link href="/books?category=science" className="text-sm text-muted-foreground hover:text-primary transition-colors">Science & Tech</Link></li>
-                <li><Link href="/books?category=business" className="text-sm text-muted-foreground hover:text-primary transition-colors">Business</Link></li>
+                {footerCategories.length === 0 ? (
+                  <li className="text-sm text-muted-foreground">—</li>
+                ) : (
+                  footerCategories.map((cat: any) => (
+                    <li key={cat.id}>
+                      <Link
+                        href={`/books?category=${cat.slug}`}
+                        className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {cat.name}
+                      </Link>
+                    </li>
+                  ))
+                )}
               </ul>
             </div>
 

@@ -5,40 +5,41 @@ import { useLocation, useSearch } from "wouter";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, SlidersHorizontal, ChevronLeft, ChevronRight } from "lucide-react";
 import { ListBooksSort } from "@workspace/api-client-react";
+import { useTranslation } from "react-i18next";
 
 export default function Books() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const searchString = useSearch();
-  const searchParams = new URLSearchParams(searchString);
-  
-  const initialCategory = searchParams.get("category") || "";
-  const initialSearch = searchParams.get("search") || "";
-  const initialSort = (searchParams.get("sort") as ListBooksSort) || ListBooksSort.newest;
-  const initialPage = parseInt(searchParams.get("page") || "1", 10);
-  
+  const { t } = useTranslation();
+
+  const initialCategory = new URLSearchParams(searchString).get("category") || "";
+  const initialSearch = new URLSearchParams(searchString).get("search") || "";
+  const initialSort = (new URLSearchParams(searchString).get("sort") as ListBooksSort) || ListBooksSort.newest;
+  const initialPage = parseInt(new URLSearchParams(searchString).get("page") || "1", 10);
+
   const [category, setCategory] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [sort, setSort] = useState<ListBooksSort>(initialSort);
   const [page, setPage] = useState(initialPage);
-  
+
   const limit = 12;
 
-  // Sync state with URL when it changes
   useEffect(() => {
-    setCategory(searchParams.get("category") || "");
-    setSearchQuery(searchParams.get("search") || "");
-    setSort((searchParams.get("sort") as ListBooksSort) || ListBooksSort.newest);
-    setPage(parseInt(searchParams.get("page") || "1", 10));
+    const sp = new URLSearchParams(searchString);
+    setCategory(sp.get("category") || "");
+    setSearchQuery(sp.get("search") || "");
+    setSort((sp.get("sort") as ListBooksSort) || ListBooksSort.newest);
+    setPage(parseInt(sp.get("page") || "1", 10));
   }, [searchString]);
 
   const { data: booksData, isLoading } = useListBooks({
@@ -53,20 +54,11 @@ export default function Books() {
 
   const updateFilters = (newParams: Record<string, string>) => {
     const params = new URLSearchParams(searchString);
-    
     Object.entries(newParams).forEach(([key, value]) => {
-      if (value) {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
+      if (value) params.set(key, value);
+      else params.delete(key);
     });
-    
-    // Reset to page 1 if changing filters (but not if explicitly changing page)
-    if (!newParams.page) {
-      params.set("page", "1");
-    }
-    
+    if (!newParams.page) params.set("page", "1");
     setLocation(`/books?${params.toString()}`);
   };
 
@@ -75,64 +67,64 @@ export default function Books() {
     updateFilters({ search: searchQuery });
   };
 
+  const heading = category
+    ? t("books.titleCategory", { name: categories?.find(c => c.slug === category)?.name || category })
+    : searchQuery
+    ? t("books.titleSearch", { query: searchQuery })
+    : t("books.title");
+
   return (
     <Layout>
       <div className="bg-secondary/30 py-8 border-b border-border/40">
         <div className="container mx-auto px-4">
-          <h1 className="text-3xl md:text-4xl font-serif font-bold text-foreground mb-4">
-            {category 
-              ? `${categories?.find(c => c.slug === category)?.name || category} Books`
-              : searchQuery 
-                ? `Search results for "${searchQuery}"`
-                : "All Books"
-            }
-          </h1>
+          <h1 className="text-3xl md:text-4xl font-serif font-bold text-foreground mb-4">{heading}</h1>
           <p className="text-muted-foreground">
-            {booksData?.total ? `Showing ${booksData.books.length} of ${booksData.total} books` : "Browse our collection"}
+            {booksData?.total
+              ? t("books.showing", { count: booksData.books.length, total: booksData.total })
+              : t("books.browseCollection")}
           </p>
         </div>
       </div>
 
       <div className="container mx-auto px-4 py-8">
         <div className="flex flex-col md:flex-row gap-8">
-          {/* Sidebar Filters */}
           <aside className="w-full md:w-64 shrink-0 space-y-8">
             <div>
               <h3 className="font-bold text-lg font-serif mb-4 flex items-center gap-2">
-                <Search className="h-4 w-4" /> Search
+                <Search className="h-4 w-4" /> {t("books.searchTitle")}
               </h3>
               <form onSubmit={handleSearchSubmit} className="flex gap-2">
-                <Input 
-                  placeholder="Title, author..." 
+                <Input
+                  placeholder={t("books.searchPlaceholder")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full"
                 />
-                <Button type="submit" size="icon" variant="secondary">
+                <Button type="submit" size="icon" variant="secondary" aria-label={t("common.search")}>
                   <Search className="h-4 w-4" />
-                  <span className="sr-only">Search</span>
+                  <span className="sr-only">{t("common.search")}</span>
                 </Button>
               </form>
             </div>
 
             <div>
               <h3 className="font-bold text-lg font-serif mb-4 flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4" /> Categories
+                <SlidersHorizontal className="h-4 w-4" /> {t("books.filterCategories")}
               </h3>
               <div className="space-y-2">
                 <button
                   onClick={() => updateFilters({ category: "" })}
-                  className={`block w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
+                  className={`block w-full text-start px-3 py-2 rounded-md text-sm transition-colors ${
                     !category ? "bg-primary text-primary-foreground font-medium" : "hover:bg-secondary text-muted-foreground"
                   }`}
                 >
-                  All Categories
+                  {t("books.allCategories")}
                 </button>
                 {categories?.map((cat) => (
                   <button
                     key={cat.id}
                     onClick={() => updateFilters({ category: cat.slug })}
-                    className={`block w-full text-left px-3 py-2 rounded-md text-sm transition-colors flex justify-between items-center ${
+                    className={`w-full text-start px-3 py-2 rounded-md text-sm transition-colors flex justify-between items-center ${
                       category === cat.slug ? "bg-primary text-primary-foreground font-medium" : "hover:bg-secondary text-muted-foreground"
                     }`}
                   >
@@ -146,27 +138,26 @@ export default function Books() {
             </div>
           </aside>
 
-          {/* Main Content */}
           <div className="flex-1">
             <div className="flex justify-between items-center mb-6 pb-4 border-b border-border/40">
               <div className="text-sm text-muted-foreground hidden sm:block">
-                {isLoading ? "Loading..." : `${booksData?.total || 0} results`}
+                {isLoading ? t("books.loading") : t("books.results", { count: booksData?.total || 0 })}
               </div>
               <div className="flex items-center gap-3 w-full sm:w-auto">
-                <span className="text-sm font-medium whitespace-nowrap">Sort by:</span>
-                <Select 
-                  value={sort} 
+                <span className="text-sm font-medium whitespace-nowrap">{t("books.sortBy")}</span>
+                <Select
+                  value={sort}
                   onValueChange={(val: ListBooksSort) => updateFilters({ sort: val })}
                 >
-                  <SelectTrigger className="w-full sm:w-[180px]">
-                    <SelectValue placeholder="Sort order" />
+                  <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectValue placeholder={t("books.sortPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ListBooksSort.newest}>Newest</SelectItem>
-                    <SelectItem value={ListBooksSort.bestseller}>Bestselling</SelectItem>
-                    <SelectItem value={ListBooksSort.rating}>Highest Rated</SelectItem>
-                    <SelectItem value={ListBooksSort.price_asc}>Price: Low to High</SelectItem>
-                    <SelectItem value={ListBooksSort.price_desc}>Price: High to Low</SelectItem>
+                    <SelectItem value={ListBooksSort.newest}>{t("books.sortNewest")}</SelectItem>
+                    <SelectItem value={ListBooksSort.bestseller}>{t("books.sortBestseller")}</SelectItem>
+                    <SelectItem value={ListBooksSort.rating}>{t("books.sortRating")}</SelectItem>
+                    <SelectItem value={ListBooksSort.price_asc}>{t("books.sortPriceAsc")}</SelectItem>
+                    <SelectItem value={ListBooksSort.price_desc}>{t("books.sortPriceDesc")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -188,12 +179,10 @@ export default function Books() {
                 <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
                   <Search className="h-8 w-8 text-muted-foreground" />
                 </div>
-                <h3 className="text-xl font-serif font-bold mb-2">No books found</h3>
-                <p className="text-muted-foreground mb-6">
-                  We couldn't find any books matching your criteria.
-                </p>
+                <h3 className="text-xl font-serif font-bold mb-2">{t("books.noBooks")}</h3>
+                <p className="text-muted-foreground mb-6">{t("books.noBooksDesc")}</p>
                 <Button onClick={() => updateFilters({ category: "", search: "" })}>
-                  Clear Filters
+                  {t("books.clearFilters")}
                 </Button>
               </div>
             ) : (
@@ -204,7 +193,6 @@ export default function Books() {
                   ))}
                 </div>
 
-                {/* Pagination */}
                 {booksData && booksData.totalPages > 1 && (
                   <div className="flex justify-center items-center gap-2 mt-12 pt-8 border-t border-border/40">
                     <Button
@@ -212,15 +200,14 @@ export default function Books() {
                       size="icon"
                       disabled={page === 1}
                       onClick={() => updateFilters({ page: (page - 1).toString() })}
+                      aria-label={t("books.prevPage")}
                     >
                       <ChevronLeft className="h-4 w-4" />
-                      <span className="sr-only">Previous page</span>
                     </Button>
-                    
+
                     <div className="flex gap-1">
                       {Array.from({ length: booksData.totalPages }).map((_, i) => {
                         const p = i + 1;
-                        // Simple pagination logic for demo - in prod would need ellipsis for many pages
                         if (p === 1 || p === booksData.totalPages || Math.abs(p - page) <= 1) {
                           return (
                             <Button
@@ -235,20 +222,20 @@ export default function Books() {
                           );
                         }
                         if (Math.abs(p - page) === 2) {
-                          return <span key={p} className="px-2 self-end">...</span>;
+                          return <span key={p} className="px-2 self-end">…</span>;
                         }
                         return null;
                       })}
                     </div>
-                    
+
                     <Button
                       variant="outline"
                       size="icon"
                       disabled={page === booksData.totalPages}
                       onClick={() => updateFilters({ page: (page + 1).toString() })}
+                      aria-label={t("books.nextPage")}
                     >
                       <ChevronRight className="h-4 w-4" />
-                      <span className="sr-only">Next page</span>
                     </Button>
                   </div>
                 )}

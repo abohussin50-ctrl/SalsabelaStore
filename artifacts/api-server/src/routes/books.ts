@@ -10,6 +10,7 @@ import {
   CreateBookBody,
   ListBooksQueryParams,
 } from "@workspace/api-zod";
+import { requireAdmin } from "../lib/admin-auth";
 
 const router = Router();
 
@@ -91,7 +92,7 @@ router.get("/", async (req, res) => {
   });
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requireAdmin, async (req, res) => {
   const body = CreateBookBody.parse(req.body);
   const [book] = await db.insert(booksTable).values({
     ...body,
@@ -130,7 +131,7 @@ router.get("/:id", async (req, res) => {
   res.json(formatBook(book, cat?.name));
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   const body = CreateBookBody.parse(req.body);
   const [book] = await db.update(booksTable).set({
@@ -142,7 +143,7 @@ router.put("/:id", async (req, res) => {
   res.json(formatBook(book));
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(booksTable).where(eq(booksTable.id, id));
   res.status(204).send();

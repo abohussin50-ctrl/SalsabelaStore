@@ -11,6 +11,7 @@ import {
   getListBestsellersQueryKey,
   getListNewArrivalsQueryKey,
   getGetStoreStatsQueryKey,
+  ApiError,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -27,15 +28,74 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, Upload, Link as LinkIcon, BookPlus } from "lucide-react";
+import { Trash2, Upload, Link as LinkIcon, BookPlus, Lock, LogOut } from "lucide-react";
+import { useAdminAuth } from "@/hooks/use-admin-auth";
 
 type ImageMode = "url" | "file";
 
-export default function Admin() {
+function AdminLogin() {
+  const { t } = useTranslation();
+  const { login } = useAdminAuth();
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    const res = await login(password);
+    setSubmitting(false);
+    if (!res.ok) {
+      if (res.error === "invalid") setError(t("adminAuth.invalid"));
+      else if (res.error === "network") setError(t("adminAuth.networkError"));
+      else setError(t("adminAuth.serverError"));
+    }
+  };
+
+  return (
+    <Layout>
+      <div className="container mx-auto px-4 py-16 max-w-md">
+        <Card className="p-8">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="bg-primary text-primary-foreground p-2 rounded-md">
+              <Lock className="h-5 w-5" />
+            </div>
+            <h1 className="text-2xl font-serif font-bold">{t("adminAuth.title")}</h1>
+          </div>
+          <p className="text-muted-foreground mb-6 text-sm">{t("adminAuth.subtitle")}</p>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="admin-password">{t("adminAuth.password")}</Label>
+              <Input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t("adminAuth.passwordPh")}
+                required
+              />
+            </div>
+            {error && (
+              <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>
+            )}
+            <Button type="submit" className="w-full" disabled={submitting || !password}>
+              {submitting ? t("adminAuth.loggingIn") : t("adminAuth.login")}
+            </Button>
+          </form>
+        </Card>
+      </div>
+    </Layout>
+  );
+}
+
+function AdminPanel() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { logout } = useAdminAuth();
 
   const { data: categories } = useListCategories();
   const { data: booksData, refetch } = useListBooks({ limit: 100 });
@@ -70,8 +130,8 @@ export default function Admin() {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
       toast({
-        title: "File too large",
-        description: "Please upload an image under 2MB.",
+        title: t("admin.fileTooLarge"),
+        description: t("admin.fileTooLargeDesc"),
         variant: "destructive",
       });
       return;
@@ -89,12 +149,21 @@ export default function Admin() {
     queryClient.invalidateQueries({ queryKey: getGetStoreStatsQueryKey() });
   };
 
+  const handleAuthError = (err: unknown) => {
+    if (err instanceof ApiError && err.status === 401) {
+      toast({ title: t("admin.sessionExpired"), variant: "destructive" });
+      logout();
+      return true;
+    }
+    return false;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title || !form.author || !form.description || !form.price || !form.categoryId || !coverImage) {
       toast({
         title: t("admin.error"),
-        description: "Please fill in all required fields and add a cover image.",
+        description: t("admin.fillAll"),
         variant: "destructive",
       });
       return;
@@ -131,6 +200,7 @@ export default function Admin() {
       invalidateAll();
       refetch();
     } catch (err) {
+      if (handleAuthError(err)) return;
       toast({ title: t("admin.error"), variant: "destructive" });
     }
   };
@@ -142,7 +212,8 @@ export default function Admin() {
       toast({ title: t("admin.deleteSuccess") });
       invalidateAll();
       refetch();
-    } catch {
+    } catch (err) {
+      if (handleAuthError(err)) return;
       toast({ title: t("admin.error"), variant: "destructive" });
     }
   };
@@ -150,14 +221,20 @@ export default function Admin() {
   return (
     <Layout>
       <div className="container mx-auto px-4 py-12 max-w-5xl">
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="bg-primary text-primary-foreground p-2 rounded-md">
-              <BookPlus className="h-5 w-5" />
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-primary text-primary-foreground p-2 rounded-md">
+                <BookPlus className="h-5 w-5" />
+              </div>
+              <h1 className="text-3xl md:text-4xl font-serif font-bold">{t("admin.title")}</h1>
             </div>
-            <h1 className="text-3xl md:text-4xl font-serif font-bold">{t("admin.title")}</h1>
+            <p className="text-muted-foreground">{t("admin.subtitle")}</p>
           </div>
-          <p className="text-muted-foreground">{t("admin.subtitle")}</p>
+          <Button variant="outline" size="sm" onClick={logout}>
+            <LogOut className="h-4 w-4 me-2" />
+            {t("admin.logout")}
+          </Button>
         </div>
 
         <Card className="p-6 md:p-8 mb-12">
@@ -229,7 +306,7 @@ export default function Admin() {
               )}
               {coverImage && (
                 <div className="mt-3">
-                  <img src={coverImage} alt="Preview" className="h-40 w-auto rounded-md border object-cover" />
+                  <img src={coverImage} alt="" className="h-40 w-auto rounded-md border object-cover" />
                 </div>
               )}
             </div>
@@ -253,7 +330,7 @@ export default function Admin() {
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="language">{t("admin.language")}</Label>
-                <Input id="language" value={form.language} onChange={(e) => update("language", e.target.value)} placeholder="English, Arabic..." />
+                <Input id="language" value={form.language} onChange={(e) => update("language", e.target.value)} placeholder={t("admin.languagePh")} />
               </div>
             </div>
 
@@ -286,13 +363,19 @@ export default function Admin() {
             <div className="space-y-3">
               {booksData.books.map((book: any) => (
                 <Card key={book.id} className="p-4 flex items-center gap-4">
-                  <img src={book.coverImage} alt={book.title} className="h-16 w-12 object-cover rounded" />
+                  <img src={book.coverImage} alt="" className="h-16 w-12 object-cover rounded" />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold truncate">{book.title}</p>
                     <p className="text-sm text-muted-foreground truncate">{book.author}</p>
                   </div>
                   <p className="font-mono text-sm">${book.price.toFixed(2)}</p>
-                  <Button variant="ghost" size="icon" onClick={() => handleDelete(book.id)} disabled={deleteBook.isPending}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDelete(book.id)}
+                    disabled={deleteBook.isPending}
+                    aria-label={t("admin.deleteBook")}
+                  >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </Card>
@@ -303,4 +386,9 @@ export default function Admin() {
       </div>
     </Layout>
   );
+}
+
+export default function Admin() {
+  const { isAuthenticated } = useAdminAuth();
+  return isAuthenticated ? <AdminPanel /> : <AdminLogin />;
 }

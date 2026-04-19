@@ -7,6 +7,7 @@ import ordersRouter from "./orders";
 import reviewsRouter from "./reviews";
 import wishlistRouter from "./wishlist";
 import statsRouter from "./stats";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use("/orders", ordersRouter);
 router.use("/reviews", reviewsRouter);
 router.use("/wishlist", wishlistRouter);
 router.use("/stats", statsRouter);
+router.use("/admin", adminRouter);
 
 export default router;

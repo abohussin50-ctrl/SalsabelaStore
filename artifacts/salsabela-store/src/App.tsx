@@ -4,6 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ScrollToTop } from "@/components/scroll-to-top";
+import { AdminAuthProvider, getAdminToken } from "@/hooks/use-admin-auth";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 import Home from "@/pages/home";
 import Books from "@/pages/books";
@@ -16,6 +18,8 @@ import Wishlist from "@/pages/wishlist";
 import Categories from "@/pages/categories";
 import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
+
+setAuthTokenGetter(() => getAdminToken());
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,15 +51,17 @@ function Router() {
 function App() {
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <ScrollToTop />
-            <Router />
-          </WouterRouter>
-          <Toaster />
-        </TooltipProvider>
-      </QueryClientProvider>
+      <AdminAuthProvider>
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <ScrollToTop />
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </AdminAuthProvider>
     </ThemeProvider>
   );
 }

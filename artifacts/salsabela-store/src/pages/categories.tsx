@@ -3,16 +3,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useListCategories, getListCategoriesQueryKey } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { BookOpen, BookMarked, FlaskConical, Landmark, Heart, Star, Search, Sparkles } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 const iconMap: Record<string, React.ElementType> = {
-  BookOpen,
-  BookMarked,
-  FlaskConical,
-  Landmark,
-  Heart,
-  Star,
-  Search,
-  Sparkles,
+  BookOpen, BookMarked, FlaskConical, Landmark, Heart, Star, Search, Sparkles,
 };
 
 const categoryColors = [
@@ -27,27 +21,20 @@ const categoryColors = [
 ];
 
 const iconColors = [
-  "text-emerald-600",
-  "text-blue-600",
-  "text-purple-600",
-  "text-amber-600",
-  "text-rose-600",
-  "text-indigo-600",
-  "text-cyan-600",
-  "text-lime-600",
+  "text-emerald-600", "text-blue-600", "text-purple-600", "text-amber-600",
+  "text-rose-600", "text-indigo-600", "text-cyan-600", "text-lime-600",
 ];
 
 export default function Categories() {
   const { data: categories, isLoading } = useListCategories({ query: { queryKey: getListCategoriesQueryKey() } });
+  const { t } = useTranslation();
 
   return (
     <Layout>
       <div className="container mx-auto px-4 py-8">
         <div className="text-center mb-12">
-          <h1 className="text-4xl font-serif font-bold text-foreground mb-3">Browse by Category</h1>
-          <p className="text-muted-foreground text-lg max-w-lg mx-auto">
-            Explore our carefully curated selection across all genres and subjects.
-          </p>
+          <h1 className="text-4xl font-serif font-bold text-foreground mb-3">{t("categories.title")}</h1>
+          <p className="text-muted-foreground text-lg max-w-lg mx-auto">{t("categories.subtitle")}</p>
         </div>
 
         {isLoading ? (
@@ -70,7 +57,9 @@ export default function Categories() {
                     {category.description && (
                       <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{category.description}</p>
                     )}
-                    <p className={`text-sm font-semibold ${iconColorClass}`}>{category.bookCount} book{category.bookCount !== 1 ? "s" : ""}</p>
+                    <p className={`text-sm font-semibold ${iconColorClass}`}>
+                      {t("categories.bookCount", { count: category.bookCount })}
+                    </p>
                   </div>
                 </Link>
               );
