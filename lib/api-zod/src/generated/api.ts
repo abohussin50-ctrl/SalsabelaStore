@@ -50,7 +50,7 @@ export const ListBooksResponse = zod.object({
       publishedYear: zod.number().nullish(),
       pages: zod.number().nullish(),
       language: zod.string().nullish(),
-      fileUrl: zod.string().nullish(),
+      hasDownloadFile: zod.boolean().optional(),
       stock: zod.number(),
       rating: zod.number(),
       reviewCount: zod.number(),
@@ -106,7 +106,7 @@ export const ListFeaturedBooksResponseItem = zod.object({
   publishedYear: zod.number().nullish(),
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
-  fileUrl: zod.string().nullish(),
+  hasDownloadFile: zod.boolean().optional(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -137,7 +137,7 @@ export const ListBestsellersResponseItem = zod.object({
   publishedYear: zod.number().nullish(),
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
-  fileUrl: zod.string().nullish(),
+  hasDownloadFile: zod.boolean().optional(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -166,7 +166,7 @@ export const ListNewArrivalsResponseItem = zod.object({
   publishedYear: zod.number().nullish(),
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
-  fileUrl: zod.string().nullish(),
+  hasDownloadFile: zod.boolean().optional(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -199,7 +199,7 @@ export const GetBookResponse = zod.object({
   publishedYear: zod.number().nullish(),
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
-  fileUrl: zod.string().nullish(),
+  hasDownloadFile: zod.boolean().optional(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -251,7 +251,7 @@ export const UpdateBookResponse = zod.object({
   publishedYear: zod.number().nullish(),
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
-  fileUrl: zod.string().nullish(),
+  hasDownloadFile: zod.boolean().optional(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -290,7 +290,7 @@ export const GetRelatedBooksResponseItem = zod.object({
   publishedYear: zod.number().nullish(),
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
-  fileUrl: zod.string().nullish(),
+  hasDownloadFile: zod.boolean().optional(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -353,7 +353,7 @@ export const GetCartResponse = zod.object({
         publishedYear: zod.number().nullish(),
         pages: zod.number().nullish(),
         language: zod.string().nullish(),
-        fileUrl: zod.string().nullish(),
+        hasDownloadFile: zod.boolean().optional(),
         stock: zod.number(),
         rating: zod.number(),
         reviewCount: zod.number(),
@@ -408,7 +408,7 @@ export const UpdateCartItemResponse = zod.object({
     publishedYear: zod.number().nullish(),
     pages: zod.number().nullish(),
     language: zod.string().nullish(),
-    fileUrl: zod.string().nullish(),
+    hasDownloadFile: zod.boolean().optional(),
     stock: zod.number(),
     rating: zod.number(),
     reviewCount: zod.number(),
@@ -438,8 +438,10 @@ export const ListOrdersResponseItem = zod.object({
   shippingAddress: zod.string(),
   city: zod.string(),
   country: zod.string(),
+  stripeSessionId: zod.string().nullish(),
   status: zod.enum([
     "pending",
+    "paid",
     "confirmed",
     "shipped",
     "delivered",
@@ -490,8 +492,10 @@ export const GetOrderResponse = zod.object({
   shippingAddress: zod.string(),
   city: zod.string(),
   country: zod.string(),
+  stripeSessionId: zod.string().nullish(),
   status: zod.enum([
     "pending",
+    "paid",
     "confirmed",
     "shipped",
     "delivered",
@@ -522,6 +526,7 @@ export const UpdateOrderStatusParams = zod.object({
 export const UpdateOrderStatusBody = zod.object({
   status: zod.enum([
     "pending",
+    "paid",
     "confirmed",
     "shipped",
     "delivered",
@@ -538,8 +543,10 @@ export const UpdateOrderStatusResponse = zod.object({
   shippingAddress: zod.string(),
   city: zod.string(),
   country: zod.string(),
+  stripeSessionId: zod.string().nullish(),
   status: zod.enum([
     "pending",
+    "paid",
     "confirmed",
     "shipped",
     "delivered",
@@ -613,7 +620,7 @@ export const GetWishlistResponseItem = zod.object({
     publishedYear: zod.number().nullish(),
     pages: zod.number().nullish(),
     language: zod.string().nullish(),
-    fileUrl: zod.string().nullish(),
+    hasDownloadFile: zod.boolean().optional(),
     stock: zod.number(),
     rating: zod.number(),
     reviewCount: zod.number(),
@@ -652,4 +659,52 @@ export const GetStoreStatsResponse = zod.object({
   averageRating: zod.number(),
   featuredCount: zod.number(),
   bestsellersCount: zod.number(),
+});
+
+/**
+ * @summary Request a presigned URL for file upload
+ */
+
+export const RequestUploadUrlBody = zod.object({
+  name: zod.string().min(1),
+  size: zod.number().min(1),
+  contentType: zod.string().min(1),
+});
+
+export const RequestUploadUrlResponse = zod.object({
+  uploadURL: zod.string().url(),
+  objectPath: zod.string(),
+});
+
+/**
+ * @summary Serve a stored object entity
+ */
+export const GetStorageObjectParams = zod.object({
+  objectPath: zod.coerce.string(),
+});
+
+/**
+ * @summary Create a Stripe Checkout Session
+ */
+export const CreateStripeCheckoutSessionBody = zod.object({
+  sessionId: zod.string(),
+  customerName: zod.string(),
+  customerEmail: zod.string(),
+  customerPhone: zod.string().nullish(),
+});
+
+export const CreateStripeCheckoutSessionResponse = zod.object({
+  url: zod.string().url(),
+});
+
+/**
+ * @summary Get an order by Stripe session ID
+ */
+export const GetOrderByStripeSessionParams = zod.object({
+  stripeSessionId: zod.coerce.string(),
+});
+
+export const GetOrderByStripeSessionResponse = zod.object({
+  orderId: zod.number(),
+  status: zod.string(),
 });

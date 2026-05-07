@@ -44,6 +44,7 @@ export const cartItemsTable = pgTable("cart_items", {
 export const ordersTable = pgTable("orders", {
   id: serial("id").primaryKey(),
   sessionId: text("session_id").notNull(),
+  stripeSessionId: text("stripe_session_id"),
   customerName: text("customer_name").notNull(),
   customerEmail: text("customer_email").notNull(),
   customerPhone: text("customer_phone"),

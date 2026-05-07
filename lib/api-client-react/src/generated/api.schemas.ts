@@ -24,7 +24,7 @@ export interface Book {
   publishedYear?: number | null;
   pages?: number | null;
   language?: string | null;
-  fileUrl?: string | null;
+  hasDownloadFile?: boolean;
   stock: number;
   rating: number;
   reviewCount: number;
@@ -105,6 +105,7 @@ export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
 export const OrderStatus = {
   pending: "pending",
+  paid: "paid",
   confirmed: "confirmed",
   shipped: "shipped",
   delivered: "delivered",
@@ -130,6 +131,7 @@ export interface Order {
   shippingAddress: string;
   city: string;
   country: string;
+  stripeSessionId?: string | null;
   status: OrderStatus;
   totalAmount: number;
   items: OrderItem[];
@@ -151,6 +153,7 @@ export type UpdateOrderStatusBodyStatus =
 
 export const UpdateOrderStatusBodyStatus = {
   pending: "pending",
+  paid: "paid",
   confirmed: "confirmed",
   shipped: "shipped",
   delivered: "delivered",
@@ -198,6 +201,40 @@ export interface StoreStats {
   averageRating: number;
   featuredCount: number;
   bestsellersCount: number;
+}
+
+export interface ErrorEnvelope {
+  error: string;
+}
+
+export interface UploadUrlRequest {
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+}
+
+export interface StripeCheckoutBody {
+  sessionId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string | null;
+}
+
+export interface StripeCheckoutResponse {
+  url: string;
+}
+
+export interface StripeOrderRef {
+  orderId: number;
+  status: string;
 }
 
 export type ListBooksParams = {

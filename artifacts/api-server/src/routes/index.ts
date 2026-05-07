@@ -8,6 +8,9 @@ import reviewsRouter from "./reviews";
 import wishlistRouter from "./wishlist";
 import statsRouter from "./stats";
 import adminRouter from "./admin";
+import storageRouter from "./storage";
+import stripeRouter from "./stripe";
+import downloadsRouter from "./downloads";
 
 const router: IRouter = Router();
 
@@ -20,5 +23,8 @@ router.use("/reviews", reviewsRouter);
 router.use("/wishlist", wishlistRouter);
 router.use("/stats", statsRouter);
 router.use("/admin", adminRouter);
+router.use(storageRouter);
+router.use(stripeRouter);
+router.use(downloadsRouter);
 
 export default router;

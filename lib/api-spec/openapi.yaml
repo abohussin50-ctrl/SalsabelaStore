@@ -24,6 +24,10 @@ tags:
     description: Wishlist operations
   - name: stats
     description: Store statistics
+  - name: storage
+    description: File upload and object storage endpoints
+  - name: stripe
+    description: Stripe payment checkout endpoints
 paths:
   /healthz:
     get:
@@ -508,6 +512,95 @@ paths:
               schema:
                 $ref: "#/components/schemas/StoreStats"
 
+  /storage/uploads/request-url:
+    post:
+      tags: [storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [storage]
+      operationId: getStorageObject
+      summary: Serve a stored object entity
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content streamed.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Object not found.
+
+  /stripe/checkout-session:
+    post:
+      tags: [stripe]
+      operationId: createStripeCheckoutSession
+      summary: Create a Stripe Checkout Session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StripeCheckoutBody'
+      responses:
+        '200':
+          description: Stripe checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StripeCheckoutResponse'
+        '400':
+          description: Invalid request
+
+  /stripe/order-by-session/{stripeSessionId}:
+    get:
+      tags: [stripe]
+      operationId: getOrderByStripeSession
+      summary: Get an order by Stripe session ID
+      parameters:
+        - name: stripeSessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StripeOrderRef'
+        '404':
+          description: Order not found yet
+
 components:
   schemas:
     HealthStatus:
@@ -556,9 +649,8 @@ components:
         language:
           type: string
           nullable: true
-        fileUrl:
-          type: string
-          nullable: true
+        hasDownloadFile:
+          type: boolean
         stock:
           type: integer
         rating:
@@ -782,9 +874,12 @@ components:
           type: string
         country:
           type: string
+        stripeSessionId:
+          type: string
+          nullable: true
         status:
           type: string
-          enum: [pending, confirmed, shipped, delivered, cancelled]
+          enum: [pending, paid, confirmed, shipped, delivered, cancelled]
         totalAmount:
           type: number
         items:
@@ -863,7 +958,7 @@ components:
       properties:
         status:
           type: string
-          enum: [pending, confirmed, shipped, delivered, cancelled]
+          enum: [pending, paid, confirmed, shipped, delivered, cancelled]
       required:
         - status
 
@@ -963,3 +1058,65 @@ components:
         - averageRating
         - featuredCount
         - bestsellersCount
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+
+    StripeCheckoutBody:
+      type: object
+      required: [sessionId, customerName, customerEmail]
+      properties:
+        sessionId:
+          type: string
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        customerPhone:
+          type: string
+          nullable: true
+
+    StripeCheckoutResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+
+    StripeOrderRef:
+      type: object
+      required: [orderId, status]
+      properties:
+        orderId:
+          type: integer
+        status:
+          type: string

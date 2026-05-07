@@ -3,12 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { useGetCart, getGetCartQueryKey, useCreateOrder, getListOrdersQueryKey, ApiError } from "@workspace/api-client-react";
+import { useGetCart, getGetCartQueryKey } from "@workspace/api-client-react";
 import { useSession } from "@/hooks/use-session";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation, Link } from "wouter";
-import { CheckCircle, ShoppingBag, ArrowLeft, ShieldCheck } from "lucide-react";
+import { ShoppingBag, ArrowLeft, ShieldCheck, Loader2, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,7 +17,7 @@ export default function Checkout() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
-  const [orderId, setOrderId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
   const { t } = useTranslation();
 
   const [form, setForm] = useState({
@@ -31,52 +31,44 @@ export default function Checkout() {
 
   const { data: cart } = useGetCart({ sessionId }, { query: { enabled: !!sessionId, queryKey: getGetCartQueryKey({ sessionId }) } });
 
-  const createOrderMutation = useCreateOrder({
-    mutation: {
-      onSuccess: (order) => {
-        queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
-        queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
-        setOrderId(order.id);
-      },
-      onError: (err: unknown) => {
-        let desc = t("checkout.failedDesc");
-        if (err instanceof ApiError) {
-          const data = err.data as any;
-          const msg = String(data?.error || "");
-          if (msg.startsWith("OUT_OF_STOCK")) desc = t("checkout.outOfStockError");
-        }
-        toast({ title: t("checkout.failed"), description: desc, variant: "destructive" });
-      },
-    },
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    createOrderMutation.mutate({ data: { ...form, sessionId, customerPhone: form.customerPhone || undefined } });
-  };
+    if (!sessionId || !cart?.items.length) return;
 
-  if (orderId) {
-    return (
-      <Layout>
-        <div className="container mx-auto px-4 py-24 text-center max-w-md">
-          <div className="bg-primary/5 border border-primary/20 rounded-2xl p-12">
-            <CheckCircle className="h-20 w-20 text-primary mx-auto mb-4" />
-            <h2 className="text-3xl font-serif font-bold mb-2">{t("checkout.success")}</h2>
-            <p className="text-muted-foreground mb-2">{t("checkout.successDesc")}</p>
-            <p className="text-sm font-medium mb-8">{t("checkout.orderNumberShort", { id: orderId })}</p>
-            <div className="flex flex-col gap-3">
-              <Button asChild size="lg" className="rounded-full">
-                <Link href={`/orders/${orderId}`}>{t("checkout.trackOrder")}</Link>
-              </Button>
-              <Button variant="outline" asChild size="lg" className="rounded-full">
-                <Link href="/books">{t("checkout.continueShopping")}</Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/stripe/checkout-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          customerName: form.customerName,
+          customerEmail: form.customerEmail,
+          customerPhone: form.customerPhone || undefined,
+          shippingAddress: form.shippingAddress,
+          city: form.city,
+          country: form.country,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const msg = (err as any)?.error || t("checkout.failedDesc");
+        toast({ title: t("checkout.failed"), description: msg, variant: "destructive" });
+        setLoading(false);
+        return;
+      }
+
+      const { url } = await res.json();
+
+      queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
+
+      window.location.href = url;
+    } catch {
+      toast({ title: t("checkout.failed"), description: t("checkout.failedDesc"), variant: "destructive" });
+      setLoading(false);
+    }
+  };
 
   if (!cart || cart.items.length === 0) {
     return (
@@ -140,10 +132,29 @@ export default function Checkout() {
               </div>
             </div>
 
-            <Button type="submit" size="lg" className="w-full rounded-full text-base font-semibold" disabled={createOrderMutation.isPending}>
-              {createOrderMutation.isPending
-                ? t("checkout.placing")
-                : t("checkout.placeOrderWith", { amount: cart.subtotal.toFixed(2) })}
+            {/* Stripe CTA */}
+            <div className="flex items-center gap-3 p-4 bg-muted/40 border rounded-xl text-sm text-muted-foreground">
+              <ShieldCheck className="h-5 w-5 text-primary shrink-0" />
+              <span>{t("checkout.stripeSecure", "Secure payment powered by Stripe. You will be redirected to complete your payment.")}</span>
+            </div>
+
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full rounded-full text-base font-semibold"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                  {t("checkout.redirectingToStripe", "Redirecting to Stripe...")}
+                </>
+              ) : (
+                <>
+                  <ExternalLink className="h-4 w-4 me-2" />
+                  {t("checkout.payWithStripe", { amount: cart.subtotal.toFixed(2) })}
+                </>
+              )}
             </Button>
           </form>
 
@@ -166,10 +177,6 @@ export default function Checkout() {
               <div className="flex justify-between font-bold text-lg">
                 <span>{t("checkout.total")}</span>
                 <span>${cart.subtotal.toFixed(2)}</span>
-              </div>
-              <div className="mt-5 flex items-start gap-2 text-xs text-muted-foreground bg-muted/40 rounded-md p-3">
-                <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                <span>{t("cart.shippingNote")}</span>
               </div>
             </div>
           </div>

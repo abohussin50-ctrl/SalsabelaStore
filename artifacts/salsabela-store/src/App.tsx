@@ -17,6 +17,7 @@ import OrderDetail from "@/pages/order-detail";
 import Wishlist from "@/pages/wishlist";
 import Categories from "@/pages/categories";
 import Admin from "@/pages/admin";
+import CheckoutSuccess from "@/pages/checkout-success";
 import NotFound from "@/pages/not-found";
 
 setAuthTokenGetter(() => getAdminToken());
@@ -38,6 +39,7 @@ function Router() {
       <Route path="/books/:id" component={BookDetail} />
       <Route path="/cart" component={Cart} />
       <Route path="/checkout" component={Checkout} />
+      <Route path="/checkout/success" component={CheckoutSuccess} />
       <Route path="/orders" component={Orders} />
       <Route path="/orders/:id" component={OrderDetail} />
       <Route path="/wishlist" component={Wishlist} />

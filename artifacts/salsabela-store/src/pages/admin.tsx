@@ -28,10 +28,11 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, Upload, Link as LinkIcon, BookPlus, Lock, LogOut, FileText, AlertCircle } from "lucide-react";
+import { Trash2, Upload, Link as LinkIcon, BookPlus, Lock, LogOut, FileText, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { useAdminAuth } from "@/hooks/use-admin-auth";
 
 type ImageMode = "url" | "file";
+type FileMode = "upload" | "link";
 
 function AdminLogin() {
   const { t } = useTranslation();
@@ -95,6 +96,7 @@ function AdminPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const coverFileRef = useRef<HTMLInputElement>(null);
+  const pdfFileRef = useRef<HTMLInputElement>(null);
   const { logout } = useAdminAuth();
 
   const { data: categories } = useListCategories();
@@ -103,8 +105,10 @@ function AdminPanel() {
   const deleteBook = useDeleteBook();
 
   const [imageMode, setImageMode] = useState<ImageMode>("url");
+  const [fileMode, setFileMode] = useState<FileMode>("upload");
   const [coverImage, setCoverImage] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pdfUploadState, setPdfUploadState] = useState<"idle" | "uploading" | "done" | "error">("idle");
 
   const [form, setForm] = useState({
     title: "",
@@ -143,6 +147,49 @@ function AdminPanel() {
     reader.readAsDataURL(file);
   };
 
+  const handlePdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const MAX_PDF_MB = 100;
+    if (file.size > MAX_PDF_MB * 1024 * 1024) {
+      toast({ title: t("admin.pdfUploadError"), variant: "destructive" });
+      return;
+    }
+
+    setPdfUploadState("uploading");
+    update("fileUrl", "");
+
+    try {
+      const urlRes = await fetch("/api/storage/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: file.name,
+          size: file.size,
+          contentType: file.type || "application/pdf",
+        }),
+      });
+      if (!urlRes.ok) throw new Error("Failed to get upload URL");
+      const { uploadURL, objectPath } = await urlRes.json();
+
+      const putRes = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/pdf" },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("Upload to storage failed");
+
+      update("fileUrl", objectPath);
+      setPdfUploadState("done");
+      toast({ title: t("admin.pdfUploadSuccess") });
+    } catch {
+      setPdfUploadState("error");
+      toast({ title: t("admin.pdfUploadError"), variant: "destructive" });
+      if (pdfFileRef.current) pdfFileRef.current.value = "";
+    }
+  };
+
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getListBooksQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListFeaturedBooksQueryKey() });
@@ -158,7 +205,9 @@ function AdminPanel() {
       language: "", fileUrl: "", isFeatured: false, isBestseller: false, isNewArrival: true,
     });
     setCoverImage("");
+    setPdfUploadState("idle");
     if (coverFileRef.current) coverFileRef.current.value = "";
+    if (pdfFileRef.current) pdfFileRef.current.value = "";
     setSubmitError(null);
   };
 
@@ -205,7 +254,6 @@ function AdminPanel() {
         logout();
         return;
       }
-      // Show server-side validation message if available
       const serverMsg = (err as any)?.data?.message || (err as any)?.data?.error;
       setSubmitError(serverMsg ? String(serverMsg) : t("admin.errorGeneric"));
     }
@@ -321,21 +369,73 @@ function AdminPanel() {
               )}
             </div>
 
-            {/* Book File URL (PDF/Digital) */}
-            <div className="space-y-2 p-4 bg-primary/5 border border-primary/20 rounded-lg">
-              <Label htmlFor="fileUrl" className="flex items-center gap-2">
+            {/* Book File (PDF) */}
+            <div className="space-y-3 p-4 bg-primary/5 border border-primary/20 rounded-lg">
+              <Label className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
-                {t("admin.bookFileUrl")}
+                {t("admin.pdfOrLink")}
               </Label>
-              <p className="text-xs text-muted-foreground">{t("admin.bookFileUrlHint")}</p>
-              <Input
-                id="fileUrl"
-                type="url"
-                placeholder="https://drive.google.com/... أو https://dropbox.com/..."
-                value={form.fileUrl}
-                onChange={(e) => update("fileUrl", e.target.value)}
-                dir="ltr"
-              />
+              <p className="text-xs text-muted-foreground">{t("admin.pdfUploadHint")}</p>
+
+              {/* Toggle: Upload vs Link */}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant={fileMode === "upload" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => { setFileMode("upload"); update("fileUrl", ""); setPdfUploadState("idle"); if (pdfFileRef.current) pdfFileRef.current.value = ""; }}
+                >
+                  <Upload className="h-4 w-4 me-2" />
+                  {t("admin.uploadFromComputer")}
+                </Button>
+                <Button
+                  type="button"
+                  variant={fileMode === "link" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => { setFileMode("link"); update("fileUrl", ""); setPdfUploadState("idle"); if (pdfFileRef.current) pdfFileRef.current.value = ""; }}
+                >
+                  <LinkIcon className="h-4 w-4 me-2" />
+                  {t("admin.orPasteLink")}
+                </Button>
+              </div>
+
+              {fileMode === "upload" ? (
+                <div className="space-y-2">
+                  <Input
+                    ref={pdfFileRef}
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={handlePdfFile}
+                    disabled={pdfUploadState === "uploading"}
+                  />
+                  {pdfUploadState === "uploading" && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {t("admin.pdfUploading")}
+                    </div>
+                  )}
+                  {pdfUploadState === "done" && (
+                    <div className="flex items-center gap-2 text-sm text-primary">
+                      <CheckCircle2 className="h-4 w-4" />
+                      {t("admin.pdfUploaded")}
+                    </div>
+                  )}
+                  {pdfUploadState === "error" && (
+                    <div className="flex items-center gap-2 text-sm text-destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      {t("admin.pdfUploadError")}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Input
+                  type="url"
+                  placeholder="https://drive.google.com/... أو https://dropbox.com/..."
+                  value={form.fileUrl}
+                  onChange={(e) => update("fileUrl", e.target.value)}
+                  dir="ltr"
+                />
+              )}
             </div>
 
             {/* Extra Details */}
@@ -387,7 +487,7 @@ function AdminPanel() {
             )}
 
             <div className="flex gap-3">
-              <Button type="submit" size="lg" className="flex-1 md:flex-none md:px-12" disabled={createBook.isPending}>
+              <Button type="submit" size="lg" className="flex-1 md:flex-none md:px-12" disabled={createBook.isPending || pdfUploadState === "uploading"}>
                 {createBook.isPending ? t("admin.submitting") : t("admin.submit")}
               </Button>
               <Button type="button" variant="outline" size="lg" onClick={resetForm} disabled={createBook.isPending}>
@@ -410,7 +510,7 @@ function AdminPanel() {
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold truncate">{book.title}</p>
                     <p className="text-sm text-muted-foreground truncate">{book.author}</p>
-                    {book.fileUrl && (
+                    {book.hasDownloadFile && (
                       <p className="text-xs text-primary flex items-center gap-1 mt-0.5">
                         <FileText className="h-3 w-3" />
                         {t("admin.hasFile")}

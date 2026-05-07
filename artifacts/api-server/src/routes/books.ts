@@ -30,7 +30,7 @@ function formatBook(book: any, categoryName?: string | null) {
     publishedYear: book.publishedYear ?? null,
     pages: book.pages ?? null,
     language: book.language ?? null,
-    fileUrl: book.fileUrl ?? null,
+    hasDownloadFile: !!book.fileUrl,
     stock: book.stock,
     rating: Number(book.rating),
     reviewCount: book.reviewCount,
@@ -50,19 +50,16 @@ router.get("/", async (req, res) => {
 
   const conditions: any[] = [];
   if (params.category) {
-    const cat = await db.select().from(categoriesTable).where(eq(categoriesTable.slug, params.category)).limit(1);
-    if (cat.length > 0) conditions.push(eq(booksTable.categoryId, cat[0].id));
+    const [cat] = await db.select().from(categoriesTable).where(eq(categoriesTable.slug, params.category));
+    if (cat) conditions.push(eq(booksTable.categoryId, cat.id));
+    else return res.json({ books: [], total: 0, page, totalPages: 0 });
   }
   if (params.search) {
-    conditions.push(
-      or(
-        like(booksTable.title, `%${params.search}%`),
-        like(booksTable.author, `%${params.search}%`)
-      )
-    );
+    const term = `%${params.search}%`;
+    conditions.push(or(like(booksTable.title, term), like(booksTable.author, term)));
   }
-  if (params.minPrice !== undefined) conditions.push(gte(booksTable.price, String(params.minPrice)));
-  if (params.maxPrice !== undefined) conditions.push(lte(booksTable.price, String(params.maxPrice)));
+  if (params.minPrice != null) conditions.push(gte(booksTable.price, String(params.minPrice)));
+  if (params.maxPrice != null) conditions.push(lte(booksTable.price, String(params.maxPrice)));
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -75,32 +72,38 @@ router.get("/", async (req, res) => {
     default: orderBy = desc(booksTable.createdAt);
   }
 
-  const [books, total] = await Promise.all([
+  const [books, [{ count }]] = await Promise.all([
     db.select().from(booksTable).where(whereClause).orderBy(orderBy).limit(limit).offset(offset),
-    db.select({ count: sql<number>`count(*)` }).from(booksTable).where(whereClause),
+    db.select({ count: sql<number>`count(*)::int` }).from(booksTable).where(whereClause),
   ]);
 
   const categories = await db.select().from(categoriesTable);
   const catMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
 
-  const totalCount = Number(total[0].count);
-
   res.json({
     books: books.map(b => formatBook(b, catMap[b.categoryId])),
-    total: totalCount,
+    total: count,
     page,
-    totalPages: Math.ceil(totalCount / limit),
+    totalPages: Math.ceil(count / limit),
   });
 });
 
 router.post("/", requireAdmin, async (req, res) => {
-  const body = CreateBookBody.parse(req.body);
-  const [book] = await db.insert(booksTable).values({
-    ...body,
-    price: String(body.price),
-    originalPrice: body.originalPrice != null ? String(body.originalPrice) : null,
-  }).returning();
-  res.status(201).json(formatBook(book));
+  try {
+    const body = CreateBookBody.parse(req.body);
+    const [book] = await db.insert(booksTable).values({
+      ...body,
+      price: String(body.price),
+      originalPrice: body.originalPrice != null ? String(body.originalPrice) : null,
+    }).returning();
+    res.status(201).json(formatBook(book));
+  } catch (err: any) {
+    if (err?.name === "ZodError" || Array.isArray(err?.issues)) {
+      const firstMsg = err.issues?.[0]?.message ?? "Invalid request data";
+      return res.status(400).json({ error: "Validation failed", message: firstMsg });
+    }
+    throw err;
+  }
 });
 
 router.get("/featured", async (req, res) => {
@@ -134,14 +137,22 @@ router.get("/:id", async (req, res) => {
 
 router.put("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
-  const body = CreateBookBody.parse(req.body);
-  const [book] = await db.update(booksTable).set({
-    ...body,
-    price: String(body.price),
-    originalPrice: body.originalPrice != null ? String(body.originalPrice) : null,
-  }).where(eq(booksTable.id, id)).returning();
-  if (!book) return res.status(404).json({ error: "Not found" });
-  res.json(formatBook(book));
+  try {
+    const body = CreateBookBody.parse(req.body);
+    const [book] = await db.update(booksTable).set({
+      ...body,
+      price: String(body.price),
+      originalPrice: body.originalPrice != null ? String(body.originalPrice) : null,
+    }).where(eq(booksTable.id, id)).returning();
+    if (!book) return res.status(404).json({ error: "Not found" });
+    res.json(formatBook(book));
+  } catch (err: any) {
+    if (err?.name === "ZodError" || Array.isArray(err?.issues)) {
+      const firstMsg = err.issues?.[0]?.message ?? "Invalid request data";
+      return res.status(400).json({ error: "Validation failed", message: firstMsg });
+    }
+    throw err;
+  }
 });
 
 router.delete("/:id", requireAdmin, async (req, res) => {
