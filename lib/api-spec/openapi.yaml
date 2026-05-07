@@ -556,6 +556,9 @@ components:
         language:
           type: string
           nullable: true
+        fileUrl:
+          type: string
+          nullable: true
         stock:
           type: integer
         rating:
@@ -636,6 +639,9 @@ components:
           type: integer
           nullable: true
         language:
+          type: string
+          nullable: true
+        fileUrl:
           type: string
           nullable: true
         stock:

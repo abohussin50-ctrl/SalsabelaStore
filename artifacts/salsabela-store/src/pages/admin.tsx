@@ -28,7 +28,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, Upload, Link as LinkIcon, BookPlus, Lock, LogOut } from "lucide-react";
+import { Trash2, Upload, Link as LinkIcon, BookPlus, Lock, LogOut, FileText, AlertCircle } from "lucide-react";
 import { useAdminAuth } from "@/hooks/use-admin-auth";
 
 type ImageMode = "url" | "file";
@@ -94,7 +94,7 @@ function AdminPanel() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverFileRef = useRef<HTMLInputElement>(null);
   const { logout } = useAdminAuth();
 
   const { data: categories } = useListCategories();
@@ -104,6 +104,8 @@ function AdminPanel() {
 
   const [imageMode, setImageMode] = useState<ImageMode>("url");
   const [coverImage, setCoverImage] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const [form, setForm] = useState({
     title: "",
     author: "",
@@ -116,7 +118,7 @@ function AdminPanel() {
     publishedYear: "",
     pages: "",
     language: "",
-    stock: "10",
+    fileUrl: "",
     isFeatured: false,
     isBestseller: false,
     isNewArrival: true,
@@ -125,10 +127,10 @@ function AdminPanel() {
   const update = (k: keyof typeof form, v: any) =>
     setForm((p) => ({ ...p, [k]: v }));
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoverFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
+    if (file.size > 3 * 1024 * 1024) {
       toast({
         title: t("admin.fileTooLarge"),
         description: t("admin.fileTooLargeDesc"),
@@ -149,59 +151,63 @@ function AdminPanel() {
     queryClient.invalidateQueries({ queryKey: getGetStoreStatsQueryKey() });
   };
 
-  const handleAuthError = (err: unknown) => {
-    if (err instanceof ApiError && err.status === 401) {
-      toast({ title: t("admin.sessionExpired"), variant: "destructive" });
-      logout();
-      return true;
-    }
-    return false;
+  const resetForm = () => {
+    setForm({
+      title: "", author: "", description: "", price: "", originalPrice: "",
+      categoryId: "", isbn: "", publisher: "", publishedYear: "", pages: "",
+      language: "", fileUrl: "", isFeatured: false, isBestseller: false, isNewArrival: true,
+    });
+    setCoverImage("");
+    if (coverFileRef.current) coverFileRef.current.value = "";
+    setSubmitError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title || !form.author || !form.description || !form.price || !form.categoryId || !coverImage) {
-      toast({
-        title: t("admin.error"),
-        description: t("admin.fillAll"),
-        variant: "destructive",
-      });
-      return;
-    }
+    setSubmitError(null);
+
+    if (!form.title.trim()) { setSubmitError(t("admin.errorTitle")); return; }
+    if (!form.author.trim()) { setSubmitError(t("admin.errorAuthor")); return; }
+    if (!form.description.trim()) { setSubmitError(t("admin.errorDesc")); return; }
+    if (!form.price || isNaN(parseFloat(form.price))) { setSubmitError(t("admin.errorPrice")); return; }
+    if (!form.categoryId) { setSubmitError(t("admin.errorCategory")); return; }
+    if (!coverImage) { setSubmitError(t("admin.errorCover")); return; }
+
     try {
       await createBook.mutateAsync({
         data: {
-          title: form.title,
-          author: form.author,
-          description: form.description,
+          title: form.title.trim(),
+          author: form.author.trim(),
+          description: form.description.trim(),
           price: parseFloat(form.price),
           originalPrice: form.originalPrice ? parseFloat(form.originalPrice) : undefined,
           coverImage,
           categoryId: parseInt(form.categoryId),
-          isbn: form.isbn || undefined,
-          publisher: form.publisher || undefined,
+          isbn: form.isbn.trim() || undefined,
+          publisher: form.publisher.trim() || undefined,
           publishedYear: form.publishedYear ? parseInt(form.publishedYear) : undefined,
           pages: form.pages ? parseInt(form.pages) : undefined,
-          language: form.language || undefined,
-          stock: parseInt(form.stock) || 0,
+          language: form.language.trim() || undefined,
+          fileUrl: form.fileUrl.trim() || undefined,
+          stock: 9999,
           isFeatured: form.isFeatured,
           isBestseller: form.isBestseller,
           isNewArrival: form.isNewArrival,
         } as any,
       });
-      toast({ title: t("admin.success") });
-      setForm({
-        title: "", author: "", description: "", price: "", originalPrice: "",
-        categoryId: "", isbn: "", publisher: "", publishedYear: "", pages: "",
-        language: "", stock: "10", isFeatured: false, isBestseller: false, isNewArrival: true,
-      });
-      setCoverImage("");
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      toast({ title: t("admin.success"), description: t("admin.successDesc") });
+      resetForm();
       invalidateAll();
       refetch();
     } catch (err) {
-      if (handleAuthError(err)) return;
-      toast({ title: t("admin.error"), variant: "destructive" });
+      if (err instanceof ApiError && err.status === 401) {
+        toast({ title: t("admin.sessionExpired"), variant: "destructive" });
+        logout();
+        return;
+      }
+      // Show server-side validation message if available
+      const serverMsg = (err as any)?.data?.message || (err as any)?.data?.error;
+      setSubmitError(serverMsg ? String(serverMsg) : t("admin.errorGeneric"));
     }
   };
 
@@ -213,7 +219,11 @@ function AdminPanel() {
       invalidateAll();
       refetch();
     } catch (err) {
-      if (handleAuthError(err)) return;
+      if (err instanceof ApiError && err.status === 401) {
+        toast({ title: t("admin.sessionExpired"), variant: "destructive" });
+        logout();
+        return;
+      }
       toast({ title: t("admin.error"), variant: "destructive" });
     }
   };
@@ -221,6 +231,7 @@ function AdminPanel() {
   return (
     <Layout>
       <div className="container mx-auto px-4 py-12 max-w-5xl">
+        {/* Header */}
         <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-3 mb-2">
@@ -237,41 +248,43 @@ function AdminPanel() {
           </Button>
         </div>
 
+        {/* Add Book Form */}
         <Card className="p-6 md:p-8 mb-12">
+          <h2 className="text-xl font-serif font-bold mb-6">{t("admin.addNewBook")}</h2>
           <form onSubmit={handleSubmit} className="space-y-6">
+
+            {/* Basic Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="title">{t("admin.bookTitle")} *</Label>
-                <Input id="title" value={form.title} onChange={(e) => update("title", e.target.value)} required />
+                <Label htmlFor="title">{t("admin.bookTitle")} <span className="text-destructive">*</span></Label>
+                <Input id="title" value={form.title} onChange={(e) => update("title", e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="author">{t("admin.author")} *</Label>
-                <Input id="author" value={form.author} onChange={(e) => update("author", e.target.value)} required />
+                <Label htmlFor="author">{t("admin.author")} <span className="text-destructive">*</span></Label>
+                <Input id="author" value={form.author} onChange={(e) => update("author", e.target.value)} />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">{t("admin.description")} *</Label>
-              <Textarea id="description" rows={4} value={form.description} onChange={(e) => update("description", e.target.value)} required />
+              <Label htmlFor="description">{t("admin.description")} <span className="text-destructive">*</span></Label>
+              <Textarea id="description" rows={4} value={form.description} onChange={(e) => update("description", e.target.value)} />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Pricing */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="price">{t("admin.price")} *</Label>
-                <Input id="price" type="number" step="0.01" min="0" value={form.price} onChange={(e) => update("price", e.target.value)} required />
+                <Label htmlFor="price">{t("admin.price")} <span className="text-destructive">*</span></Label>
+                <Input id="price" type="number" step="0.01" min="0" value={form.price} onChange={(e) => update("price", e.target.value)} placeholder="9.99" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="originalPrice">{t("admin.originalPrice")}</Label>
-                <Input id="originalPrice" type="number" step="0.01" min="0" value={form.originalPrice} onChange={(e) => update("originalPrice", e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="stock">{t("admin.stock")}</Label>
-                <Input id="stock" type="number" min="0" value={form.stock} onChange={(e) => update("stock", e.target.value)} />
+                <Input id="originalPrice" type="number" step="0.01" min="0" value={form.originalPrice} onChange={(e) => update("originalPrice", e.target.value)} placeholder="14.99" />
               </div>
             </div>
 
+            {/* Category */}
             <div className="space-y-2">
-              <Label>{t("admin.category")} *</Label>
+              <Label>{t("admin.category")} <span className="text-destructive">*</span></Label>
               <Select value={form.categoryId} onValueChange={(v) => update("categoryId", v)}>
                 <SelectTrigger><SelectValue placeholder={t("admin.selectCategory")} /></SelectTrigger>
                 <SelectContent>
@@ -282,16 +295,15 @@ function AdminPanel() {
               </Select>
             </div>
 
+            {/* Cover Image */}
             <div className="space-y-3">
-              <Label>{t("admin.coverImage")} *</Label>
+              <Label>{t("admin.coverImage")} <span className="text-destructive">*</span></Label>
               <div className="flex gap-2">
                 <Button type="button" variant={imageMode === "url" ? "default" : "outline"} size="sm" onClick={() => setImageMode("url")}>
-                  <LinkIcon className="h-4 w-4 me-2" />
-                  {t("admin.useUrl")}
+                  <LinkIcon className="h-4 w-4 me-2" />{t("admin.useUrl")}
                 </Button>
                 <Button type="button" variant={imageMode === "file" ? "default" : "outline"} size="sm" onClick={() => setImageMode("file")}>
-                  <Upload className="h-4 w-4 me-2" />
-                  {t("admin.uploadFile")}
+                  <Upload className="h-4 w-4 me-2" />{t("admin.uploadFile")}
                 </Button>
               </div>
               {imageMode === "url" ? (
@@ -302,19 +314,35 @@ function AdminPanel() {
                   onChange={(e) => setCoverImage(e.target.value)}
                 />
               ) : (
-                <Input ref={fileInputRef} type="file" accept="image/*" onChange={handleFile} />
+                <Input ref={coverFileRef} type="file" accept="image/*" onChange={handleCoverFile} />
               )}
               {coverImage && (
-                <div className="mt-3">
-                  <img src={coverImage} alt="" className="h-40 w-auto rounded-md border object-cover" />
-                </div>
+                <img src={coverImage} alt="" className="h-40 w-auto rounded-md border object-cover" />
               )}
             </div>
 
+            {/* Book File URL (PDF/Digital) */}
+            <div className="space-y-2 p-4 bg-primary/5 border border-primary/20 rounded-lg">
+              <Label htmlFor="fileUrl" className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                {t("admin.bookFileUrl")}
+              </Label>
+              <p className="text-xs text-muted-foreground">{t("admin.bookFileUrlHint")}</p>
+              <Input
+                id="fileUrl"
+                type="url"
+                placeholder="https://drive.google.com/... أو https://dropbox.com/..."
+                value={form.fileUrl}
+                onChange={(e) => update("fileUrl", e.target.value)}
+                dir="ltr"
+              />
+            </div>
+
+            {/* Extra Details */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="isbn">{t("admin.isbn")}</Label>
-                <Input id="isbn" value={form.isbn} onChange={(e) => update("isbn", e.target.value)} />
+                <Input id="isbn" value={form.isbn} onChange={(e) => update("isbn", e.target.value)} dir="ltr" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="publisher">{t("admin.publisher")}</Label>
@@ -322,11 +350,11 @@ function AdminPanel() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="publishedYear">{t("admin.publishedYear")}</Label>
-                <Input id="publishedYear" type="number" value={form.publishedYear} onChange={(e) => update("publishedYear", e.target.value)} />
+                <Input id="publishedYear" type="number" min="1000" max="2099" value={form.publishedYear} onChange={(e) => update("publishedYear", e.target.value)} placeholder="2024" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="pages">{t("admin.pages")}</Label>
-                <Input id="pages" type="number" value={form.pages} onChange={(e) => update("pages", e.target.value)} />
+                <Input id="pages" type="number" min="1" value={form.pages} onChange={(e) => update("pages", e.target.value)} />
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="language">{t("admin.language")}</Label>
@@ -334,6 +362,7 @@ function AdminPanel() {
               </div>
             </div>
 
+            {/* Tags */}
             <div className="flex flex-wrap gap-6 pt-2">
               <label className="flex items-center gap-2 cursor-pointer">
                 <Checkbox checked={form.isFeatured} onCheckedChange={(v) => update("isFeatured", !!v)} />
@@ -349,12 +378,26 @@ function AdminPanel() {
               </label>
             </div>
 
-            <Button type="submit" size="lg" className="w-full md:w-auto" disabled={createBook.isPending}>
-              {createBook.isPending ? t("admin.submitting") : t("admin.submit")}
-            </Button>
+            {/* Error Banner */}
+            {submitError && (
+              <div className="flex items-start gap-3 p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
+                <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                <p className="text-sm text-destructive">{submitError}</p>
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              <Button type="submit" size="lg" className="flex-1 md:flex-none md:px-12" disabled={createBook.isPending}>
+                {createBook.isPending ? t("admin.submitting") : t("admin.submit")}
+              </Button>
+              <Button type="button" variant="outline" size="lg" onClick={resetForm} disabled={createBook.isPending}>
+                {t("admin.reset")}
+              </Button>
+            </div>
           </form>
         </Card>
 
+        {/* Existing Books */}
         <div>
           <h2 className="text-2xl font-serif font-bold mb-4">{t("admin.existingBooks")}</h2>
           {!booksData?.books.length ? (
@@ -363,10 +406,16 @@ function AdminPanel() {
             <div className="space-y-3">
               {booksData.books.map((book: any) => (
                 <Card key={book.id} className="p-4 flex items-center gap-4">
-                  <img src={book.coverImage} alt="" className="h-16 w-12 object-cover rounded" />
+                  <img src={book.coverImage} alt="" className="h-16 w-12 object-cover rounded shadow" />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold truncate">{book.title}</p>
                     <p className="text-sm text-muted-foreground truncate">{book.author}</p>
+                    {book.fileUrl && (
+                      <p className="text-xs text-primary flex items-center gap-1 mt-0.5">
+                        <FileText className="h-3 w-3" />
+                        {t("admin.hasFile")}
+                      </p>
+                    )}
                   </div>
                   <p className="font-mono text-sm">${book.price.toFixed(2)}</p>
                   <Button

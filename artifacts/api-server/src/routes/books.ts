@@ -30,6 +30,7 @@ function formatBook(book: any, categoryName?: string | null) {
     publishedYear: book.publishedYear ?? null,
     pages: book.pages ?? null,
     language: book.language ?? null,
+    fileUrl: book.fileUrl ?? null,
     stock: book.stock,
     rating: Number(book.rating),
     reviewCount: book.reviewCount,

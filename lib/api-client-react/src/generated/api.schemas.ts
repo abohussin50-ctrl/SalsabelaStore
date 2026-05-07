@@ -24,6 +24,7 @@ export interface Book {
   publishedYear?: number | null;
   pages?: number | null;
   language?: string | null;
+  fileUrl?: string | null;
   stock: number;
   rating: number;
   reviewCount: number;
@@ -53,6 +54,7 @@ export interface CreateBookBody {
   publishedYear?: number | null;
   pages?: number | null;
   language?: string | null;
+  fileUrl?: string | null;
   stock: number;
   isFeatured: boolean;
   isBestseller: boolean;
