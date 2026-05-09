@@ -559,47 +559,49 @@ paths:
         '404':
           description: Object not found.
 
-  /stripe/checkout-session:
+  /paymob/checkout:
     post:
       tags: [stripe]
-      operationId: createStripeCheckoutSession
-      summary: Create a Stripe Checkout Session
+      operationId: createPaymobCheckout
+      summary: Create a Paymob payment session
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StripeCheckoutBody'
+              $ref: '#/components/schemas/PaymobCheckoutBody'
       responses:
         '200':
-          description: Stripe checkout URL
+          description: Paymob iframe URL and order ID
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StripeCheckoutResponse'
+                $ref: '#/components/schemas/PaymobCheckoutResponse'
         '400':
           description: Invalid request
+        '503':
+          description: Paymob not configured
 
-  /stripe/order-by-session/{stripeSessionId}:
+  /paymob/order/{orderId}:
     get:
       tags: [stripe]
-      operationId: getOrderByStripeSession
-      summary: Get an order by Stripe session ID
+      operationId: getPaymobOrder
+      summary: Get an order status by order ID
       parameters:
-        - name: stripeSessionId
+        - name: orderId
           in: path
           required: true
           schema:
-            type: string
+            type: integer
       responses:
         '200':
-          description: Order reference
+          description: Order status
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StripeOrderRef'
+                $ref: '#/components/schemas/PaymobOrderRef'
         '404':
-          description: Order not found yet
+          description: Order not found
 
 components:
   schemas:
@@ -874,7 +876,7 @@ components:
           type: string
         country:
           type: string
-        stripeSessionId:
+        paymobOrderId:
           type: string
           nullable: true
         status:
@@ -1090,7 +1092,7 @@ components:
         objectPath:
           type: string
 
-    StripeCheckoutBody:
+    PaymobCheckoutBody:
       type: object
       required: [sessionId, customerName, customerEmail]
       properties:
@@ -1103,16 +1105,27 @@ components:
         customerPhone:
           type: string
           nullable: true
+        shippingAddress:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
 
-    StripeCheckoutResponse:
+    PaymobCheckoutResponse:
       type: object
-      required: [url]
+      required: [url, orderId]
       properties:
         url:
           type: string
           format: uri
+        orderId:
+          type: integer
 
-    StripeOrderRef:
+    PaymobOrderRef:
       type: object
       required: [orderId, status]
       properties:

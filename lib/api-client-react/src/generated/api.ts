@@ -35,11 +35,11 @@ import type {
   ListBooksParams,
   ListReviewsParams,
   Order,
+  PaymobCheckoutBody,
+  PaymobCheckoutResponse,
+  PaymobOrderRef,
   Review,
   StoreStats,
-  StripeCheckoutBody,
-  StripeCheckoutResponse,
-  StripeOrderRef,
   UpdateCartItemBody,
   UpdateOrderStatusBody,
   UploadUrlRequest,
@@ -2402,45 +2402,42 @@ export function useGetStorageObject<
 }
 
 /**
- * @summary Create a Stripe Checkout Session
+ * @summary Create a Paymob payment session
  */
-export const getCreateStripeCheckoutSessionUrl = () => {
-  return `/api/stripe/checkout-session`;
+export const getCreatePaymobCheckoutUrl = () => {
+  return `/api/paymob/checkout`;
 };
 
-export const createStripeCheckoutSession = async (
-  stripeCheckoutBody: StripeCheckoutBody,
+export const createPaymobCheckout = async (
+  paymobCheckoutBody: PaymobCheckoutBody,
   options?: RequestInit,
-): Promise<StripeCheckoutResponse> => {
-  return customFetch<StripeCheckoutResponse>(
-    getCreateStripeCheckoutSessionUrl(),
-    {
-      ...options,
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...options?.headers },
-      body: JSON.stringify(stripeCheckoutBody),
-    },
-  );
+): Promise<PaymobCheckoutResponse> => {
+  return customFetch<PaymobCheckoutResponse>(getCreatePaymobCheckoutUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(paymobCheckoutBody),
+  });
 };
 
-export const getCreateStripeCheckoutSessionMutationOptions = <
+export const getCreatePaymobCheckoutMutationOptions = <
   TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createStripeCheckoutSession>>,
+    Awaited<ReturnType<typeof createPaymobCheckout>>,
     TError,
-    { data: BodyType<StripeCheckoutBody> },
+    { data: BodyType<PaymobCheckoutBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof createStripeCheckoutSession>>,
+  Awaited<ReturnType<typeof createPaymobCheckout>>,
   TError,
-  { data: BodyType<StripeCheckoutBody> },
+  { data: BodyType<PaymobCheckoutBody> },
   TContext
 > => {
-  const mutationKey = ["createStripeCheckoutSession"];
+  const mutationKey = ["createPaymobCheckout"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -2450,79 +2447,75 @@ export const getCreateStripeCheckoutSessionMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createStripeCheckoutSession>>,
-    { data: BodyType<StripeCheckoutBody> }
+    Awaited<ReturnType<typeof createPaymobCheckout>>,
+    { data: BodyType<PaymobCheckoutBody> }
   > = (props) => {
     const { data } = props ?? {};
 
-    return createStripeCheckoutSession(data, requestOptions);
+    return createPaymobCheckout(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type CreateStripeCheckoutSessionMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createStripeCheckoutSession>>
+export type CreatePaymobCheckoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createPaymobCheckout>>
 >;
-export type CreateStripeCheckoutSessionMutationBody =
-  BodyType<StripeCheckoutBody>;
-export type CreateStripeCheckoutSessionMutationError = ErrorType<void>;
+export type CreatePaymobCheckoutMutationBody = BodyType<PaymobCheckoutBody>;
+export type CreatePaymobCheckoutMutationError = ErrorType<void>;
 
 /**
- * @summary Create a Stripe Checkout Session
+ * @summary Create a Paymob payment session
  */
-export const useCreateStripeCheckoutSession = <
+export const useCreatePaymobCheckout = <
   TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createStripeCheckoutSession>>,
+    Awaited<ReturnType<typeof createPaymobCheckout>>,
     TError,
-    { data: BodyType<StripeCheckoutBody> },
+    { data: BodyType<PaymobCheckoutBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof createStripeCheckoutSession>>,
+  Awaited<ReturnType<typeof createPaymobCheckout>>,
   TError,
-  { data: BodyType<StripeCheckoutBody> },
+  { data: BodyType<PaymobCheckoutBody> },
   TContext
 > => {
-  return useMutation(getCreateStripeCheckoutSessionMutationOptions(options));
+  return useMutation(getCreatePaymobCheckoutMutationOptions(options));
 };
 
 /**
- * @summary Get an order by Stripe session ID
+ * @summary Get an order status by order ID
  */
-export const getGetOrderByStripeSessionUrl = (stripeSessionId: string) => {
-  return `/api/stripe/order-by-session/${stripeSessionId}`;
+export const getGetPaymobOrderUrl = (orderId: number) => {
+  return `/api/paymob/order/${orderId}`;
 };
 
-export const getOrderByStripeSession = async (
-  stripeSessionId: string,
+export const getPaymobOrder = async (
+  orderId: number,
   options?: RequestInit,
-): Promise<StripeOrderRef> => {
-  return customFetch<StripeOrderRef>(
-    getGetOrderByStripeSessionUrl(stripeSessionId),
-    {
-      ...options,
-      method: "GET",
-    },
-  );
+): Promise<PaymobOrderRef> => {
+  return customFetch<PaymobOrderRef>(getGetPaymobOrderUrl(orderId), {
+    ...options,
+    method: "GET",
+  });
 };
 
-export const getGetOrderByStripeSessionQueryKey = (stripeSessionId: string) => {
-  return [`/api/stripe/order-by-session/${stripeSessionId}`] as const;
+export const getGetPaymobOrderQueryKey = (orderId: number) => {
+  return [`/api/paymob/order/${orderId}`] as const;
 };
 
-export const getGetOrderByStripeSessionQueryOptions = <
-  TData = Awaited<ReturnType<typeof getOrderByStripeSession>>,
+export const getGetPaymobOrderQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPaymobOrder>>,
   TError = ErrorType<void>,
 >(
-  stripeSessionId: string,
+  orderId: number,
   options?: {
     query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getOrderByStripeSession>>,
+      Awaited<ReturnType<typeof getPaymobOrder>>,
       TError,
       TData
     >;
@@ -2531,54 +2524,48 @@ export const getGetOrderByStripeSessionQueryOptions = <
 ) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey =
-    queryOptions?.queryKey ??
-    getGetOrderByStripeSessionQueryKey(stripeSessionId);
+  const queryKey = queryOptions?.queryKey ?? getGetPaymobOrderQueryKey(orderId);
 
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getOrderByStripeSession>>
-  > = ({ signal }) =>
-    getOrderByStripeSession(stripeSessionId, { signal, ...requestOptions });
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaymobOrder>>> = ({
+    signal,
+  }) => getPaymobOrder(orderId, { signal, ...requestOptions });
 
   return {
     queryKey,
     queryFn,
-    enabled: !!stripeSessionId,
+    enabled: !!orderId,
     ...queryOptions,
   } as UseQueryOptions<
-    Awaited<ReturnType<typeof getOrderByStripeSession>>,
+    Awaited<ReturnType<typeof getPaymobOrder>>,
     TError,
     TData
   > & { queryKey: QueryKey };
 };
 
-export type GetOrderByStripeSessionQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getOrderByStripeSession>>
+export type GetPaymobOrderQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPaymobOrder>>
 >;
-export type GetOrderByStripeSessionQueryError = ErrorType<void>;
+export type GetPaymobOrderQueryError = ErrorType<void>;
 
 /**
- * @summary Get an order by Stripe session ID
+ * @summary Get an order status by order ID
  */
 
-export function useGetOrderByStripeSession<
-  TData = Awaited<ReturnType<typeof getOrderByStripeSession>>,
+export function useGetPaymobOrder<
+  TData = Awaited<ReturnType<typeof getPaymobOrder>>,
   TError = ErrorType<void>,
 >(
-  stripeSessionId: string,
+  orderId: number,
   options?: {
     query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getOrderByStripeSession>>,
+      Awaited<ReturnType<typeof getPaymobOrder>>,
       TError,
       TData
     >;
     request?: SecondParameter<typeof customFetch>;
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetOrderByStripeSessionQueryOptions(
-    stripeSessionId,
-    options,
-  );
+  const queryOptions = getGetPaymobOrderQueryOptions(orderId, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

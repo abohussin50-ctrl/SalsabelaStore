@@ -438,7 +438,7 @@ export const ListOrdersResponseItem = zod.object({
   shippingAddress: zod.string(),
   city: zod.string(),
   country: zod.string(),
-  stripeSessionId: zod.string().nullish(),
+  paymobOrderId: zod.string().nullish(),
   status: zod.enum([
     "pending",
     "paid",
@@ -492,7 +492,7 @@ export const GetOrderResponse = zod.object({
   shippingAddress: zod.string(),
   city: zod.string(),
   country: zod.string(),
-  stripeSessionId: zod.string().nullish(),
+  paymobOrderId: zod.string().nullish(),
   status: zod.enum([
     "pending",
     "paid",
@@ -543,7 +543,7 @@ export const UpdateOrderStatusResponse = zod.object({
   shippingAddress: zod.string(),
   city: zod.string(),
   country: zod.string(),
-  stripeSessionId: zod.string().nullish(),
+  paymobOrderId: zod.string().nullish(),
   status: zod.enum([
     "pending",
     "paid",
@@ -684,27 +684,31 @@ export const GetStorageObjectParams = zod.object({
 });
 
 /**
- * @summary Create a Stripe Checkout Session
+ * @summary Create a Paymob payment session
  */
-export const CreateStripeCheckoutSessionBody = zod.object({
+export const CreatePaymobCheckoutBody = zod.object({
   sessionId: zod.string(),
   customerName: zod.string(),
   customerEmail: zod.string(),
   customerPhone: zod.string().nullish(),
+  shippingAddress: zod.string().nullish(),
+  city: zod.string().nullish(),
+  country: zod.string().nullish(),
 });
 
-export const CreateStripeCheckoutSessionResponse = zod.object({
+export const CreatePaymobCheckoutResponse = zod.object({
   url: zod.string().url(),
+  orderId: zod.number(),
 });
 
 /**
- * @summary Get an order by Stripe session ID
+ * @summary Get an order status by order ID
  */
-export const GetOrderByStripeSessionParams = zod.object({
-  stripeSessionId: zod.coerce.string(),
+export const GetPaymobOrderParams = zod.object({
+  orderId: zod.coerce.number(),
 });
 
-export const GetOrderByStripeSessionResponse = zod.object({
+export const GetPaymobOrderResponse = zod.object({
   orderId: zod.number(),
   status: zod.string(),
 });

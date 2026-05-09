@@ -3,7 +3,10 @@ import { db } from "@workspace/db";
 import {
   booksTable,
   categoriesTable,
+  cartItemsTable,
+  orderItemsTable,
   reviewsTable,
+  wishlistTable,
 } from "@workspace/db";
 import { eq, like, gte, lte, desc, asc, and, sql, or } from "drizzle-orm";
 import {
@@ -157,6 +160,16 @@ router.put("/:id", requireAdmin, async (req, res) => {
 
 router.delete("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
+  if (!id || isNaN(id)) return res.status(400).json({ error: "Invalid book id" });
+
+  // Cascade-delete all related records first to avoid FK constraint violations
+  await Promise.all([
+    db.delete(cartItemsTable).where(eq(cartItemsTable.bookId, id)),
+    db.delete(wishlistTable).where(eq(wishlistTable.bookId, id)),
+    db.delete(reviewsTable).where(eq(reviewsTable.bookId, id)),
+    db.delete(orderItemsTable).where(eq(orderItemsTable.bookId, id)),
+  ]);
+
   await db.delete(booksTable).where(eq(booksTable.id, id));
   res.status(204).send();
 });

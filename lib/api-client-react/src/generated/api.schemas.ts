@@ -131,7 +131,7 @@ export interface Order {
   shippingAddress: string;
   city: string;
   country: string;
-  stripeSessionId?: string | null;
+  paymobOrderId?: string | null;
   status: OrderStatus;
   totalAmount: number;
   items: OrderItem[];
@@ -221,18 +221,22 @@ export interface UploadUrlResponse {
   objectPath: string;
 }
 
-export interface StripeCheckoutBody {
+export interface PaymobCheckoutBody {
   sessionId: string;
   customerName: string;
   customerEmail: string;
   customerPhone?: string | null;
+  shippingAddress?: string | null;
+  city?: string | null;
+  country?: string | null;
 }
 
-export interface StripeCheckoutResponse {
+export interface PaymobCheckoutResponse {
   url: string;
+  orderId: number;
 }
 
-export interface StripeOrderRef {
+export interface PaymobOrderRef {
   orderId: number;
   status: string;
 }
