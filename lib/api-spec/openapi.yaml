@@ -207,6 +207,28 @@ paths:
         "204":
           description: Deleted
 
+  /books/{id}/preview:
+    get:
+      tags: [books]
+      operationId: getBookPreview
+      summary: Get a preview PDF for a book (first N pages)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: PDF preview
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: No preview available
+
   /books/{id}/related:
     get:
       operationId: getRelatedBooks
@@ -653,6 +675,9 @@ components:
           nullable: true
         hasDownloadFile:
           type: boolean
+        previewPages:
+          type: integer
+          nullable: true
         stock:
           type: integer
         rating:

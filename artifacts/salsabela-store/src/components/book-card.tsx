@@ -1,13 +1,19 @@
 import { Link } from "wouter";
 import { Book } from "@workspace/api-client-react";
-import { Heart, ShoppingCart, Star } from "lucide-react";
+import { Heart, ShoppingCart, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/hooks/use-session";
-import { useAddToCart, useAddToWishlist, useGetCart, getGetCartQueryKey, useGetWishlist, getGetWishlistQueryKey } from "@workspace/api-client-react";
+import {
+  useAddToCart, useRemoveFromCart,
+  useAddToWishlist, useRemoveFromWishlist,
+  useGetCart, getGetCartQueryKey,
+  useGetWishlist, getGetWishlistQueryKey,
+} from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 interface BookCardProps {
   book: Book;
@@ -18,22 +24,37 @@ export function BookCard({ book, className }: BookCardProps) {
   const { sessionId } = useSession();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  const { data: cart } = useGetCart(
+    { sessionId },
+    { query: { enabled: !!sessionId, queryKey: getGetCartQueryKey({ sessionId }) } }
+  );
 
   const { data: wishlist } = useGetWishlist(
     { sessionId },
     { query: { enabled: !!sessionId, queryKey: getGetWishlistQueryKey({ sessionId }) } }
   );
 
-  const isWishlisted = wishlist?.some(item => item.bookId === book.id);
+  const cartItem = cart?.items.find(i => i.bookId === book.id);
+  const isInCart = !!cartItem;
+  const wishlistItem = wishlist?.find(item => item.bookId === book.id);
+  const isWishlisted = !!wishlistItem;
 
   const addToCartMutation = useAddToCart({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
-        toast({
-          title: "Added to cart",
-          description: `${book.title} has been added to your cart.`,
-        });
+        toast({ title: t("bookDetail.addedToCart"), description: `${book.title}` });
+      },
+    },
+  });
+
+  const removeFromCartMutation = useRemoveFromCart({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
+        toast({ title: t("cart.removed") });
       },
     },
   });
@@ -42,35 +63,50 @@ export function BookCard({ book, className }: BookCardProps) {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetWishlistQueryKey({ sessionId }) });
-        toast({
-          title: "Added to wishlist",
-          description: `${book.title} has been saved to your wishlist.`,
-        });
+        toast({ title: t("bookDetail.savedToWishlist") });
       },
     },
   });
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const removeFromWishlistMutation = useRemoveFromWishlist({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetWishlistQueryKey({ sessionId }) });
+        toast({ title: t("bookDetail.removedFromWishlist") });
+      },
+    },
+  });
+
+  const handleCartToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCartMutation.mutate({ data: { sessionId, bookId: book.id, quantity: 1 } });
+    if (isInCart && cartItem) {
+      removeFromCartMutation.mutate({ id: cartItem.id });
+    } else {
+      addToCartMutation.mutate({ data: { sessionId, bookId: book.id, quantity: 1 } });
+    }
   };
 
-  const handleAddToWishlist = (e: React.MouseEvent) => {
+  const handleWishlistToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!isWishlisted) {
+    if (isWishlisted && wishlistItem) {
+      removeFromWishlistMutation.mutate({ id: wishlistItem.id });
+    } else {
       addToWishlistMutation.mutate({ data: { sessionId, bookId: book.id } });
     }
   };
+
+  const cartPending = addToCartMutation.isPending || removeFromCartMutation.isPending;
+  const wishlistPending = addToWishlistMutation.isPending || removeFromWishlistMutation.isPending;
 
   return (
     <div className={cn("group flex flex-col bg-card rounded-xl border border-border/50 overflow-hidden hover:shadow-lg transition-all duration-300", className)}>
       <Link href={`/books/${book.id}`} className="relative aspect-[3/4] overflow-hidden bg-muted block">
         {book.coverImage ? (
-          <img 
-            src={book.coverImage} 
-            alt={book.title} 
+          <img
+            src={book.coverImage}
+            alt={book.title}
             className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
           />
@@ -79,7 +115,7 @@ export function BookCard({ book, className }: BookCardProps) {
             No cover
           </div>
         )}
-        
+
         <div className="absolute top-2 left-2 flex flex-col gap-1">
           {book.isNewArrival && <Badge variant="secondary" className="bg-white/90 text-primary hover:bg-white backdrop-blur-sm border-none shadow-sm font-semibold">New</Badge>}
           {book.isBestseller && <Badge variant="secondary" className="bg-amber-100/90 text-amber-800 hover:bg-amber-100 backdrop-blur-sm border-none shadow-sm font-semibold">Bestseller</Badge>}
@@ -92,11 +128,11 @@ export function BookCard({ book, className }: BookCardProps) {
             "absolute top-2 right-2 h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity shadow-sm hover:bg-white",
             isWishlisted && "opacity-100 text-destructive"
           )}
-          onClick={handleAddToWishlist}
-          disabled={addToWishlistMutation.isPending || isWishlisted}
+          onClick={handleWishlistToggle}
+          disabled={wishlistPending}
+          title={isWishlisted ? t("bookDetail.removeFromWishlist") : t("bookDetail.addToWishlist")}
         >
           <Heart className={cn("h-4 w-4", isWishlisted && "fill-current")} />
-          <span className="sr-only">Add to wishlist</span>
         </Button>
       </Link>
 
@@ -104,7 +140,7 @@ export function BookCard({ book, className }: BookCardProps) {
         <div className="mb-1 text-xs text-muted-foreground uppercase tracking-wider font-semibold">
           {book.categoryName}
         </div>
-        
+
         <Link href={`/books/${book.id}`} className="block flex-1">
           <h3 className="font-serif font-bold text-lg leading-tight line-clamp-2 mb-1 group-hover:text-primary transition-colors">
             {book.title}
@@ -113,7 +149,7 @@ export function BookCard({ book, className }: BookCardProps) {
             {book.author}
           </p>
         </Link>
-        
+
         <div className="flex items-center gap-1 mb-3">
           <Star className="h-3.5 w-3.5 fill-primary text-primary" />
           <span className="text-sm font-medium">{book.rating.toFixed(1)}</span>
@@ -129,15 +165,21 @@ export function BookCard({ book, className }: BookCardProps) {
               </span>
             )}
           </div>
-          
-          <Button 
-            size="sm" 
-            onClick={handleAddToCart}
-            disabled={addToCartMutation.isPending || book.stock === 0}
-            className="rounded-full px-4"
+
+          <Button
+            size="sm"
+            variant={isInCart ? "outline" : "default"}
+            onClick={handleCartToggle}
+            disabled={cartPending}
+            className={cn(
+              "rounded-full px-4 transition-all",
+              isInCart && "border-destructive text-destructive hover:bg-destructive hover:text-white"
+            )}
           >
-            <ShoppingCart className="h-4 w-4 mr-2" />
-            {book.stock === 0 ? 'Out of Stock' : 'Add'}
+            {isInCart
+              ? <><Trash2 className="h-4 w-4 mr-1" />{t("books.removeFromCart")}</>
+              : <><ShoppingCart className="h-4 w-4 mr-1" />{t("books.addToCart")}</>
+            }
           </Button>
         </div>
       </div>

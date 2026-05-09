@@ -25,6 +25,7 @@ export const booksTable = pgTable("books", {
   pages: integer("pages"),
   language: text("language").default("English"),
   fileUrl: text("file_url"),
+  previewPages: integer("preview_pages"),
   stock: integer("stock").notNull().default(9999),
   rating: numeric("rating", { precision: 3, scale: 2 }).notNull().default("0"),
   reviewCount: integer("review_count").notNull().default(0),

@@ -14,8 +14,10 @@ import {
   ListBooksQueryParams,
 } from "@workspace/api-zod";
 import { requireAdmin } from "../lib/admin-auth";
+import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 
 const router = Router();
+const storageService = new ObjectStorageService();
 
 function formatBook(book: any, categoryName?: string | null) {
   return {
@@ -34,6 +36,7 @@ function formatBook(book: any, categoryName?: string | null) {
     pages: book.pages ?? null,
     language: book.language ?? null,
     hasDownloadFile: !!book.fileUrl,
+    previewPages: book.previewPages ?? null,
     stock: book.stock,
     rating: Number(book.rating),
     reviewCount: book.reviewCount,
@@ -130,6 +133,49 @@ router.get("/new-arrivals", async (req, res) => {
   res.json(books.map(b => formatBook(b, catMap[b.categoryId])));
 });
 
+router.get("/:id/preview", async (req, res) => {
+  const id = parseInt(req.params.id);
+  const [book] = await db.select().from(booksTable).where(eq(booksTable.id, id));
+  if (!book) return res.status(404).json({ error: "Not found" });
+  if (!book.fileUrl || !book.previewPages || book.previewPages <= 0) {
+    return res.status(404).json({ error: "No preview available for this book" });
+  }
+
+  const fileUrl = book.fileUrl;
+  const previewPages = book.previewPages;
+
+  if (!fileUrl.startsWith("/objects/")) {
+    return res.redirect(fileUrl);
+  }
+
+  try {
+    const objectFile = await storageService.getObjectEntityFile(fileUrl);
+    const response = await storageService.downloadObject(objectFile, 3600);
+    const arrayBuffer = await response.arrayBuffer();
+
+    const { PDFDocument } = await import("pdf-lib");
+    const srcDoc = await PDFDocument.load(arrayBuffer);
+    const previewDoc = await PDFDocument.create();
+    const totalPages = srcDoc.getPageCount();
+    const pagesToCopy = Math.min(previewPages, totalPages);
+    const indices = Array.from({ length: pagesToCopy }, (_, i) => i);
+    const copiedPages = await previewDoc.copyPages(srcDoc, indices);
+    copiedPages.forEach(p => previewDoc.addPage(p));
+    const pdfBytes = await previewDoc.save();
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", "inline");
+    res.setHeader("X-Preview-Pages", String(pagesToCopy));
+    res.send(Buffer.from(pdfBytes));
+  } catch (err: any) {
+    if (err instanceof ObjectNotFoundError) {
+      return res.status(404).json({ error: "File not found" });
+    }
+    req.log.error({ err }, "Failed to generate preview");
+    return res.status(500).json({ error: "Preview generation failed" });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   const [book] = await db.select().from(booksTable).where(eq(booksTable.id, id));
@@ -162,7 +208,6 @@ router.delete("/:id", requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   if (!id || isNaN(id)) return res.status(400).json({ error: "Invalid book id" });
 
-  // Cascade-delete all related records first to avoid FK constraint violations
   await Promise.all([
     db.delete(cartItemsTable).where(eq(cartItemsTable.bookId, id)),
     db.delete(wishlistTable).where(eq(wishlistTable.bookId, id)),

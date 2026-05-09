@@ -25,6 +25,7 @@ export interface Book {
   pages?: number | null;
   language?: string | null;
   hasDownloadFile?: boolean;
+  previewPages?: number | null;
   stock: number;
   rating: number;
   reviewCount: number;

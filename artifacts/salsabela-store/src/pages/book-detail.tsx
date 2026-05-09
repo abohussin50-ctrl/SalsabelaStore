@@ -5,14 +5,23 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   useGetBook, getGetBookQueryKey,
   useGetRelatedBooks, getGetRelatedBooksQueryKey,
   useListReviews, getListReviewsQueryKey,
-  useAddToCart, useAddToWishlist, useCreateReview,
-  getGetCartQueryKey, useGetWishlist, getGetWishlistQueryKey,
+  useAddToCart, useRemoveFromCart,
+  useAddToWishlist, useRemoveFromWishlist,
+  useCreateReview,
+  useGetCart, getGetCartQueryKey,
+  useGetWishlist, getGetWishlistQueryKey,
 } from "@workspace/api-client-react";
 import { useParams, useLocation } from "wouter";
-import { Star, ShoppingCart, Heart, BookOpen, ArrowLeft, Send } from "lucide-react";
+import { Star, ShoppingCart, Heart, BookOpen, ArrowLeft, Send, Eye, Trash2, Tablet } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -48,27 +57,37 @@ export default function BookDetail() {
   const { sessionId } = useSession();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [quantity, setQuantity] = useState(1);
   const [reviewerName, setReviewerName] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const { t, i18n } = useTranslation();
 
   const { data: book, isLoading } = useGetBook(id, { query: { enabled: !!id, queryKey: getGetBookQueryKey(id) } });
   const { data: related } = useGetRelatedBooks(id, { query: { enabled: !!id, queryKey: getGetRelatedBooksQueryKey(id) } });
   const { data: reviews } = useListReviews({ bookId: id }, { query: { enabled: !!id, queryKey: getListReviewsQueryKey({ bookId: id }) } });
+  const { data: cart } = useGetCart({ sessionId }, { query: { enabled: !!sessionId, queryKey: getGetCartQueryKey({ sessionId }) } });
   const { data: wishlist } = useGetWishlist({ sessionId }, { query: { enabled: !!sessionId, queryKey: getGetWishlistQueryKey({ sessionId }) } });
 
-  const isWishlisted = wishlist?.some(item => item.bookId === id);
+  const cartItem = cart?.items.find(i => i.bookId === id);
+  const isInCart = !!cartItem;
+  const wishlistItem = wishlist?.find(item => item.bookId === id);
+  const isWishlisted = !!wishlistItem;
 
   const addToCartMutation = useAddToCart({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
-        toast({
-          title: t("bookDetail.addedToCart"),
-          description: t("bookDetail.addedToCartDesc", { title: book?.title || "" }),
-        });
+        toast({ title: t("bookDetail.addedToCart"), description: t("bookDetail.addedToCartDesc", { title: book?.title || "" }) });
+      },
+    },
+  });
+
+  const removeFromCartMutation = useRemoveFromCart({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetCartQueryKey({ sessionId }) });
+        toast({ title: t("cart.removed") });
       },
     },
   });
@@ -78,6 +97,15 @@ export default function BookDetail() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetWishlistQueryKey({ sessionId }) });
         toast({ title: t("bookDetail.savedToWishlist") });
+      },
+    },
+  });
+
+  const removeFromWishlistMutation = useRemoveFromWishlist({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetWishlistQueryKey({ sessionId }) });
+        toast({ title: t("bookDetail.removedFromWishlist") });
       },
     },
   });
@@ -95,8 +123,20 @@ export default function BookDetail() {
     },
   });
 
-  const handleAddToCart = () => {
-    addToCartMutation.mutate({ data: { sessionId, bookId: id, quantity } });
+  const handleCartToggle = () => {
+    if (isInCart && cartItem) {
+      removeFromCartMutation.mutate({ id: cartItem.id });
+    } else {
+      addToCartMutation.mutate({ data: { sessionId, bookId: id, quantity: 1 } });
+    }
+  };
+
+  const handleWishlistToggle = () => {
+    if (isWishlisted && wishlistItem) {
+      removeFromWishlistMutation.mutate({ id: wishlistItem.id });
+    } else {
+      addToWishlistMutation.mutate({ data: { sessionId, bookId: id } });
+    }
   };
 
   const handleSubmitReview = (e: React.FormEvent) => {
@@ -106,6 +146,8 @@ export default function BookDetail() {
   };
 
   const locale = i18n.language?.startsWith("ar") ? "ar" : "en-US";
+  const cartPending = addToCartMutation.isPending || removeFromCartMutation.isPending;
+  const wishlistPending = addToWishlistMutation.isPending || removeFromWishlistMutation.isPending;
 
   if (isLoading) {
     return (
@@ -140,6 +182,7 @@ export default function BookDetail() {
   }
 
   const discount = book.originalPrice ? Math.round((1 - book.price / book.originalPrice) * 100) : 0;
+  const hasPreview = !!(book.previewPages && book.previewPages > 0 && book.hasDownloadFile);
 
   return (
     <Layout>
@@ -150,7 +193,8 @@ export default function BookDetail() {
         </Button>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-16">
-          <div className="flex flex-col items-center">
+          {/* Cover */}
+          <div className="flex flex-col items-center gap-4">
             <div className="relative w-full max-w-sm aspect-[3/4] rounded-xl overflow-hidden shadow-2xl">
               <img src={book.coverImage} alt={book.title} className="w-full h-full object-cover" />
               {discount > 0 && (
@@ -159,14 +203,34 @@ export default function BookDetail() {
                 </div>
               )}
             </div>
+            {hasPreview && (
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full max-w-sm rounded-full gap-2 border-primary/40 text-primary hover:bg-primary/5"
+                onClick={() => setPreviewOpen(true)}
+              >
+                <Eye className="h-5 w-5" />
+                {t("bookDetail.preview")}
+                <span className="text-xs text-muted-foreground">({t("bookDetail.previewPagesCount", { count: book.previewPages })})</span>
+              </Button>
+            )}
           </div>
 
+          {/* Info */}
           <div className="flex flex-col">
-            {book.categoryName && (
-              <Badge variant="outline" className="self-start mb-3 text-primary border-primary/30 font-semibold">
-                {book.categoryName}
+            {/* Digital badge + category */}
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              {book.categoryName && (
+                <Badge variant="outline" className="text-primary border-primary/30 font-semibold">
+                  {book.categoryName}
+                </Badge>
+              )}
+              <Badge variant="secondary" className="bg-teal-50 text-teal-700 border border-teal-200 gap-1">
+                <Tablet className="h-3 w-3" />
+                {t("bookDetail.digitalBook")}
               </Badge>
-            )}
+            </div>
 
             <h1 className="text-3xl md:text-4xl font-serif font-bold text-foreground leading-tight mb-2">
               {book.title}
@@ -190,40 +254,47 @@ export default function BookDetail() {
 
             <p className="text-muted-foreground leading-relaxed mb-6">{book.description}</p>
 
+            {/* Metadata — no stock row */}
             <div className="grid grid-cols-2 gap-3 text-sm mb-6 p-4 bg-muted/40 rounded-lg">
               {book.publisher && <div><span className="font-semibold text-foreground">{t("bookDetail.publisher")}:</span> <span className="text-muted-foreground">{book.publisher}</span></div>}
               {book.publishedYear && <div><span className="font-semibold text-foreground">{t("bookDetail.year")}:</span> <span className="text-muted-foreground">{book.publishedYear}</span></div>}
               {book.pages && <div><span className="font-semibold text-foreground">{t("bookDetail.pages")}:</span> <span className="text-muted-foreground">{book.pages}</span></div>}
               {book.language && <div><span className="font-semibold text-foreground">{t("bookDetail.language")}:</span> <span className="text-muted-foreground">{book.language}</span></div>}
               {book.isbn && <div><span className="font-semibold text-foreground">{t("bookDetail.isbn")}:</span> <span className="text-muted-foreground" dir="ltr">{book.isbn}</span></div>}
-              <div>
-                <span className="font-semibold text-foreground">{t("bookDetail.stock")}:</span>{" "}
-                <span className={book.stock > 0 ? "text-primary font-medium" : "text-destructive font-medium"}>
-                  {book.stock > 0 ? t("bookDetail.stockAvailable", { count: book.stock }) : t("bookDetail.outOfStock")}
-                </span>
-              </div>
+              {book.hasDownloadFile && (
+                <div className="col-span-2">
+                  <span className="font-semibold text-foreground">{t("bookDetail.format")}:</span>{" "}
+                  <span className="text-primary font-medium">PDF</span>
+                  {" · "}
+                  <span className="text-muted-foreground text-xs">{t("bookDetail.downloadAfterPurchase")}</span>
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex items-center border rounded-lg overflow-hidden">
-                <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="px-3 py-2 hover:bg-muted transition-colors font-bold text-lg" aria-label="-">-</button>
-                <span className="px-4 py-2 font-semibold text-base min-w-[2.5rem] text-center">{quantity}</span>
-                <button onClick={() => setQuantity(Math.min(book.stock, quantity + 1))} className="px-3 py-2 hover:bg-muted transition-colors font-bold text-lg" aria-label="+">+</button>
-              </div>
-            </div>
-
+            {/* Action buttons */}
             <div className="flex gap-3">
-              <Button size="lg" className="flex-1 rounded-full text-base font-semibold" onClick={handleAddToCart} disabled={addToCartMutation.isPending || book.stock === 0}>
-                <ShoppingCart className="h-5 w-5 me-2" />
-                {book.stock === 0 ? t("bookDetail.outOfStock") : t("bookDetail.addToCart")}
+              <Button
+                size="lg"
+                variant={isInCart ? "outline" : "default"}
+                className={cn(
+                  "flex-1 rounded-full text-base font-semibold transition-all",
+                  isInCart && "border-destructive text-destructive hover:bg-destructive hover:text-white"
+                )}
+                onClick={handleCartToggle}
+                disabled={cartPending}
+              >
+                {isInCart
+                  ? <><Trash2 className="h-5 w-5 me-2" />{t("bookDetail.removeFromCart")}</>
+                  : <><ShoppingCart className="h-5 w-5 me-2" />{t("bookDetail.addToCart")}</>
+                }
               </Button>
               <Button
                 size="lg"
                 variant="outline"
-                className={cn("rounded-full px-4", isWishlisted && "border-destructive text-destructive")}
-                onClick={() => !isWishlisted && addToWishlistMutation.mutate({ data: { sessionId, bookId: id } })}
-                disabled={isWishlisted || addToWishlistMutation.isPending}
-                aria-label={t("bookDetail.addToWishlist")}
+                className={cn("rounded-full px-4 transition-all", isWishlisted && "border-destructive text-destructive hover:bg-destructive/10")}
+                onClick={handleWishlistToggle}
+                disabled={wishlistPending}
+                title={isWishlisted ? t("bookDetail.removeFromWishlist") : t("bookDetail.addToWishlist")}
               >
                 <Heart className={cn("h-5 w-5", isWishlisted && "fill-current")} />
               </Button>
@@ -237,7 +308,30 @@ export default function BookDetail() {
           </div>
         </div>
 
+        {/* Preview Dialog */}
+        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+          <DialogContent className="max-w-4xl w-full h-[90vh] flex flex-col p-0 gap-0">
+            <DialogHeader className="px-6 py-4 border-b shrink-0">
+              <DialogTitle className="font-serif text-lg">
+                {t("bookDetail.previewTitle", { title: book.title })}
+              </DialogTitle>
+              <p className="text-sm text-muted-foreground">
+                {t("bookDetail.previewBanner", { count: book.previewPages })}
+              </p>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden">
+              <iframe
+                src={`/api/books/${id}/preview`}
+                className="w-full h-full border-0"
+                title={book.title}
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+
         <Separator className="my-12" />
+
+        {/* Reviews */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 mb-16">
           <div className="lg:col-span-2">
             <h2 className="text-2xl font-serif font-bold mb-6">{t("bookDetail.readerReviews")}</h2>

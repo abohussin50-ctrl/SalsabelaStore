@@ -123,6 +123,7 @@ function AdminPanel() {
     pages: "",
     language: "",
     fileUrl: "",
+    previewPages: "",
     isFeatured: false,
     isBestseller: false,
     isNewArrival: true,
@@ -202,7 +203,7 @@ function AdminPanel() {
     setForm({
       title: "", author: "", description: "", price: "", originalPrice: "",
       categoryId: "", isbn: "", publisher: "", publishedYear: "", pages: "",
-      language: "", fileUrl: "", isFeatured: false, isBestseller: false, isNewArrival: true,
+      language: "", fileUrl: "", previewPages: "", isFeatured: false, isBestseller: false, isNewArrival: true,
     });
     setCoverImage("");
     setPdfUploadState("idle");
@@ -238,6 +239,7 @@ function AdminPanel() {
           pages: form.pages ? parseInt(form.pages) : undefined,
           language: form.language.trim() || undefined,
           fileUrl: form.fileUrl.trim() || undefined,
+          previewPages: form.previewPages ? parseInt(form.previewPages) : undefined,
           stock: 9999,
           isFeatured: form.isFeatured,
           isBestseller: form.isBestseller,
@@ -456,9 +458,14 @@ function AdminPanel() {
                 <Label htmlFor="pages">{t("admin.pages")}</Label>
                 <Input id="pages" type="number" min="1" value={form.pages} onChange={(e) => update("pages", e.target.value)} />
               </div>
-              <div className="space-y-2 md:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="language">{t("admin.language")}</Label>
                 <Input id="language" value={form.language} onChange={(e) => update("language", e.target.value)} placeholder={t("admin.languagePh")} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="previewPages">{t("admin.previewPages")}</Label>
+                <Input id="previewPages" type="number" min="0" max="100" value={form.previewPages} onChange={(e) => update("previewPages", e.target.value)} placeholder="0" />
+                <p className="text-xs text-muted-foreground">{t("admin.previewPagesHint")}</p>
               </div>
             </div>
 

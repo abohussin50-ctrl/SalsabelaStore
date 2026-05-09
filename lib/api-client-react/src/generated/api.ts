@@ -786,6 +786,93 @@ export const useDeleteBook = <
 };
 
 /**
+ * @summary Get a preview PDF for a book (first N pages)
+ */
+export const getGetBookPreviewUrl = (id: number) => {
+  return `/api/books/${id}/preview`;
+};
+
+export const getBookPreview = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getGetBookPreviewUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBookPreviewQueryKey = (id: number) => {
+  return [`/api/books/${id}/preview`] as const;
+};
+
+export const getGetBookPreviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBookPreview>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBookPreview>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetBookPreviewQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBookPreview>>> = ({
+    signal,
+  }) => getBookPreview(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBookPreview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBookPreviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBookPreview>>
+>;
+export type GetBookPreviewQueryError = ErrorType<void>;
+
+/**
+ * @summary Get a preview PDF for a book (first N pages)
+ */
+
+export function useGetBookPreview<
+  TData = Awaited<ReturnType<typeof getBookPreview>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBookPreview>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBookPreviewQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Get related books
  */
 export const getGetRelatedBooksUrl = (id: number) => {

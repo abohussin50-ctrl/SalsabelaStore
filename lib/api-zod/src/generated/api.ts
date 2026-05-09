@@ -51,6 +51,7 @@ export const ListBooksResponse = zod.object({
       pages: zod.number().nullish(),
       language: zod.string().nullish(),
       hasDownloadFile: zod.boolean().optional(),
+      previewPages: zod.number().nullish(),
       stock: zod.number(),
       rating: zod.number(),
       reviewCount: zod.number(),
@@ -107,6 +108,7 @@ export const ListFeaturedBooksResponseItem = zod.object({
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
   hasDownloadFile: zod.boolean().optional(),
+  previewPages: zod.number().nullish(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -138,6 +140,7 @@ export const ListBestsellersResponseItem = zod.object({
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
   hasDownloadFile: zod.boolean().optional(),
+  previewPages: zod.number().nullish(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -167,6 +170,7 @@ export const ListNewArrivalsResponseItem = zod.object({
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
   hasDownloadFile: zod.boolean().optional(),
+  previewPages: zod.number().nullish(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -200,6 +204,7 @@ export const GetBookResponse = zod.object({
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
   hasDownloadFile: zod.boolean().optional(),
+  previewPages: zod.number().nullish(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -252,6 +257,7 @@ export const UpdateBookResponse = zod.object({
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
   hasDownloadFile: zod.boolean().optional(),
+  previewPages: zod.number().nullish(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -265,6 +271,13 @@ export const UpdateBookResponse = zod.object({
  * @summary Delete a book
  */
 export const DeleteBookParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get a preview PDF for a book (first N pages)
+ */
+export const GetBookPreviewParams = zod.object({
   id: zod.coerce.number(),
 });
 
@@ -291,6 +304,7 @@ export const GetRelatedBooksResponseItem = zod.object({
   pages: zod.number().nullish(),
   language: zod.string().nullish(),
   hasDownloadFile: zod.boolean().optional(),
+  previewPages: zod.number().nullish(),
   stock: zod.number(),
   rating: zod.number(),
   reviewCount: zod.number(),
@@ -354,6 +368,7 @@ export const GetCartResponse = zod.object({
         pages: zod.number().nullish(),
         language: zod.string().nullish(),
         hasDownloadFile: zod.boolean().optional(),
+        previewPages: zod.number().nullish(),
         stock: zod.number(),
         rating: zod.number(),
         reviewCount: zod.number(),
@@ -409,6 +424,7 @@ export const UpdateCartItemResponse = zod.object({
     pages: zod.number().nullish(),
     language: zod.string().nullish(),
     hasDownloadFile: zod.boolean().optional(),
+    previewPages: zod.number().nullish(),
     stock: zod.number(),
     rating: zod.number(),
     reviewCount: zod.number(),
@@ -621,6 +637,7 @@ export const GetWishlistResponseItem = zod.object({
     pages: zod.number().nullish(),
     language: zod.string().nullish(),
     hasDownloadFile: zod.boolean().optional(),
+    previewPages: zod.number().nullish(),
     stock: zod.number(),
     rating: zod.number(),
     reviewCount: zod.number(),
