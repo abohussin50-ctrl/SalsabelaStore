@@ -85,7 +85,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center gap-2 shrink-0" onClick={() => setMobileMenuOpen(false)}>
             <img src="/favicon.png" alt="Salsabela Store Logo" className="h-7 w-7" />
             <span className="text-xl font-serif font-bold text-foreground tracking-tight hidden sm:block">SalsabelaStore</span>
-            <span className="text-lg font-serif font-bold text-foreground tracking-tight sm:hidden">Salsabela</span>
+            <span className="text-lg font-serif font-bold text-foreground tracking-tight sm:hidden">SalsabelaStore</span>
           </Link>
 
           {/* Desktop nav */}
