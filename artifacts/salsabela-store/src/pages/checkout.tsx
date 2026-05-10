@@ -8,7 +8,7 @@ import { useSession } from "@/hooks/use-session";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation, Link } from "wouter";
-import { ShoppingBag, ArrowLeft, ShieldCheck, Loader2, CreditCard } from "lucide-react";
+import { ShoppingBag, ArrowLeft, ShieldCheck, Loader2, CreditCard, Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,9 +24,6 @@ export default function Checkout() {
     customerName: "",
     customerEmail: "",
     customerPhone: "",
-    shippingAddress: "",
-    city: "",
-    country: "",
   });
 
   const { data: cart } = useGetCart(
@@ -48,9 +45,9 @@ export default function Checkout() {
           customerName: form.customerName,
           customerEmail: form.customerEmail,
           customerPhone: form.customerPhone || undefined,
-          shippingAddress: form.shippingAddress,
-          city: form.city,
-          country: form.country,
+          shippingAddress: "Digital Delivery",
+          city: "N/A",
+          country: "N/A",
         }),
       });
 
@@ -102,7 +99,7 @@ export default function Checkout() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <form onSubmit={handleSubmit} className="lg:col-span-2 space-y-6">
-            {/* Contact */}
+            {/* Contact info */}
             <div className="p-6 bg-card border rounded-xl shadow-sm">
               <h2 className="text-xl font-serif font-bold mb-5">{t("checkout.contactInfo")}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -139,47 +136,19 @@ export default function Checkout() {
               </div>
             </div>
 
-            {/* Shipping */}
-            <div className="p-6 bg-card border rounded-xl shadow-sm">
-              <h2 className="text-xl font-serif font-bold mb-5">{t("checkout.shippingTitle")}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <Label htmlFor="address">{t("checkout.address")} *</Label>
-                  <Input
-                    id="address" required
-                    value={form.shippingAddress}
-                    onChange={e => setForm(f => ({ ...f, shippingAddress: e.target.value }))}
-                    placeholder={t("checkout.addressPh")}
-                    className="mt-1.5"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="city">{t("checkout.city")} *</Label>
-                  <Input
-                    id="city" required
-                    value={form.city}
-                    onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
-                    placeholder={t("checkout.cityPh")}
-                    className="mt-1.5"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="country">{t("checkout.country")} *</Label>
-                  <Input
-                    id="country" required
-                    value={form.country}
-                    onChange={e => setForm(f => ({ ...f, country: e.target.value }))}
-                    placeholder={t("checkout.countryPh")}
-                    className="mt-1.5"
-                  />
-                </div>
+            {/* Digital delivery notice */}
+            <div className="flex items-start gap-3 p-4 bg-primary/5 border border-primary/20 rounded-xl text-sm">
+              <Download className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-foreground">{t("bookDetail.digitalBook")}</p>
+                <p className="text-muted-foreground mt-0.5">{t("bookDetail.downloadAfterPurchase")}</p>
               </div>
             </div>
 
             {/* Paymob note */}
             <div className="flex items-center gap-3 p-4 bg-muted/40 border rounded-xl text-sm text-muted-foreground">
               <ShieldCheck className="h-5 w-5 text-primary shrink-0" />
-              <span>{t("checkout.paymobSecure", "Secure payment powered by Paymob. You will be redirected to complete your payment.")}</span>
+              <span>{t("checkout.paymobSecure")}</span>
             </div>
 
             <Button
@@ -191,7 +160,7 @@ export default function Checkout() {
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                  {t("checkout.redirectingToPaymob", "Redirecting to Paymob…")}
+                  {t("checkout.redirectingToPaymob")}
                 </>
               ) : (
                 <>

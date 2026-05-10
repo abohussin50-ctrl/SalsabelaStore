@@ -144,14 +144,18 @@ router.get("/:id/preview", async (req, res) => {
   const fileUrl = book.fileUrl;
   const previewPages = book.previewPages;
 
-  if (!fileUrl.startsWith("/objects/")) {
-    return res.redirect(fileUrl);
-  }
-
   try {
-    const objectFile = await storageService.getObjectEntityFile(fileUrl);
-    const response = await storageService.downloadObject(objectFile, 3600);
-    const arrayBuffer = await response.arrayBuffer();
+    let arrayBuffer: ArrayBuffer;
+
+    if (fileUrl.startsWith("/objects/")) {
+      const objectFile = await storageService.getObjectEntityFile(fileUrl);
+      const response = await storageService.downloadObject(objectFile, 3600);
+      arrayBuffer = await response.arrayBuffer();
+    } else {
+      const fetchRes = await fetch(fileUrl, { signal: AbortSignal.timeout(15000) });
+      if (!fetchRes.ok) return res.status(502).json({ error: "Could not fetch book file" });
+      arrayBuffer = await fetchRes.arrayBuffer();
+    }
 
     const { PDFDocument } = await import("pdf-lib");
     const srcDoc = await PDFDocument.load(arrayBuffer);
@@ -172,7 +176,7 @@ router.get("/:id/preview", async (req, res) => {
       return res.status(404).json({ error: "File not found" });
     }
     req.log.error({ err }, "Failed to generate preview");
-    return res.status(500).json({ error: "Preview generation failed" });
+    return res.status(500).json({ error: "Preview generation failed", detail: String(err?.message || "") });
   }
 });
 
